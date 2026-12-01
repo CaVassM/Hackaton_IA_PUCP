@@ -1,0 +1,150 @@
+{
+  "name": "e16trh_seed1",
+  "weights": "e16trh_seed1.pt",
+  "seed": 1,
+  "epochs": 40,
+  "train_hours": 2935,
+  "model": {
+    "arch": "lite",
+    "channels": [
+      32,
+      64,
+      128
+    ],
+    "bottleneck_blocks": 0,
+    "drop_path_rate": 0.0,
+    "in_channels": 22,
+    "orography": false,
+    "frames": 5,
+    "base": "gfs",
+    "context": false,
+    "history": false,
+    "run_memory": false,
+    "lead": false,
+    "coarse": true,
+    "time_film": "none",
+    "multiscale": false,
+    "global_vector": false,
+    "dropout": 0.0,
+    "latlon": true,
+    "sun": 0,
+    "valley": true,
+    "sx": false,
+    "stability": false,
+    "ridge_input": false
+  },
+  "uses_climatology": false,
+  "channels": [
+    "RH",
+    "T",
+    "U",
+    "V",
+    "WS",
+    "mask",
+    "sin_hour",
+    "cos_hour",
+    "dem",
+    "dz27",
+    "dz9",
+    "slope",
+    "sin_aspect",
+    "cos_aspect",
+    "lat",
+    "lon"
+  ],
+  "norm_stats": {
+    "mean": [
+      74.19082641601562,
+      283.0585632324219,
+      -0.1092606857419014,
+      -0.0025547377299517393,
+      1.769590139389038,
+      79.2544937133789,
+      288.3795471191406,
+      -0.4406200051307678,
+      1.0601359605789185
+    ],
+    "std": [
+      15.652474403381348,
+      5.6199469566345215,
+      1.6926382780075073,
+      1.1962329149246216,
+      1.0846625566482544,
+      15.791325569152832,
+      7.353560924530029,
+      1.8195605278015137,
+      2.4198522567749023
+    ]
+  },
+  "train_config": {
+    "micro_batch": 16,
+    "accum_steps": 2,
+    "lr": 0.0005,
+    "min_lr": 1e-06,
+    "weight_decay": 0.05,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "grad_clip": 1.0,
+    "warmup_epochs": 3,
+    "max_epochs": 40,
+    "patience": 0,
+    "ema_decay": 0.999,
+    "drop_path": 0.0,
+    "input_noise": 0.0,
+    "channels": [
+      32,
+      64,
+      128
+    ],
+    "head_dim": 16,
+    "conv_blocks": false,
+    "wrf_clim": false,
+    "arch": "lite",
+    "bottleneck_blocks": 0,
+    "base": "gfs",
+    "orography": false,
+    "frames": 5,
+    "recency": 0.0,
+    "context": false,
+    "history": false,
+    "run_memory": false,
+    "lead": false,
+    "coarse": true,
+    "time_film": "none",
+    "multiscale": false,
+    "global_vector": false,
+    "dropout": 0.0,
+    "patch": [
+      0,
+      0
+    ],
+    "no_latlon": false,
+    "var_weights": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ],
+    "sun": 0,
+    "valley": true,
+    "sx": false,
+    "stability": false,
+    "ridge_base": "",
+    "ridge_input": "",
+    "level_t": [
+      -2.5,
+      1.0
+    ],
+    "level_rh": [
+      -10.0,
+      3.0
+    ],
+    "level_prob": 0.5,
+    "sample_weights": "",
+    "days_fraction": 1.0,
+    "days_seed": 0,
+    "log_train": false
+  }
+}
