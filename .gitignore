@@ -18,3 +18,8 @@ venv/
 # Claves y entorno
 .env
 kaggle.json
+
+# Los pesos del modelo final sí se suben
+!models/**/*.npz
+# Memoria de análogos: contiene data de la competencia; se regenera desde train.npz (ver models/README.md)
+models/**/analogs.npz

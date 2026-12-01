@@ -1,6 +1,16 @@
-numpy>=1.24
-pandas>=2.0
-matplotlib>=3.7
-requests>=2.31
-torch>=2.1
+# Versiones con las que se entrenaron y probaron los modelos (Python 3.11.14).
+# GPU: torch 2.5.1 compilado para CUDA 12.1:
+#   pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cu121
+numpy==2.4.4
+pandas==3.0.3
+torch==2.5.1
+
+# app/
+matplotlib==3.10.9
+requests==2.34.2
+
+# notebooks
 jupyter>=1.0
+nbformat==5.10.4
+nbclient==0.11.0
+ipykernel==7.1.0
