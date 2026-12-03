@@ -23,3 +23,11 @@ kaggle.json
 !models/**/*.npz
 # Memoria de análogos: contiene data de la competencia; se regenera desde train.npz (ver models/README.md)
 models/**/analogs.npz
+
+# Experimentos de train/stacking (se regeneran; ver train/stacking/README.md)
+oof/
+logs/
+runs/
+stacking_out/
+submissions/
+logs_recipes.txt
