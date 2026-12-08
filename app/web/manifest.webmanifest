@@ -1,0 +1,13 @@
+{
+  "name": "Agroclima Huaylas",
+  "short_name": "Agroclima",
+  "description": "Semáforo de lluvia y humedad a 3 km para decidir en la tarde la aplicación de la madrugada.",
+  "lang": "es-PE",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1B1F3B",
+  "theme_color": "#1B1F3B",
+  "icons": [{"src": "/app/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}]
+}

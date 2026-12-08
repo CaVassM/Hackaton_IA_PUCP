@@ -9,7 +9,11 @@ torch==2.5.1
 # train/stacking/
 scipy>=1.11
 
-# app/
+# app/ (servidor y análisis de zonas)
+flask>=3.0
+scipy>=1.11
+# app/preparar_estaciones.py (leer los Excel del fundo)
+python-calamine>=0.2
 matplotlib==3.10.9
 requests==2.34.2
 

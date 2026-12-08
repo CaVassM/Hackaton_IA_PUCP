@@ -31,3 +31,13 @@ runs/
 stacking_out/
 submissions/
 logs_recipes.txt
+
+# Producto: datos del fundo, caché y resultados (no se publican)
+app/datos/
+models_reproducido/
+
+# Privacidad: nada del fundo ni claves locales
+app/estaciones.json
+estaciones_privado/
+*.zip
+.env

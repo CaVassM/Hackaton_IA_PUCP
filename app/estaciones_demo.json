@@ -1,0 +1,11 @@
+{
+  "_nota": "Estaciones FICTICIAS para demostración, en celdas del sur del valle. No corresponden a ningún fundo. 'celda' = [fila, columna] de la grilla de 70 × 35 (fila 0 = sur).",
+  "estaciones": [
+    {"id": "DEMO_A", "nombre": "Estación A", "celda": [18, 22]},
+    {"id": "DEMO_B", "nombre": "Estación B", "celda": [20, 21]},
+    {"id": "DEMO_C", "nombre": "Estación C", "celda": [22, 20]},
+    {"id": "DEMO_D", "nombre": "Estación D", "celda": [24, 19]},
+    {"id": "DEMO_E", "nombre": "Estación E", "celda": [26, 18]},
+    {"id": "DEMO_F", "nombre": "Estación F", "celda": [27, 20]}
+  ]
+}

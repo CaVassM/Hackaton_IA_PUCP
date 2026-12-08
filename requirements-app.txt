@@ -1,0 +1,8 @@
+# Solo lo que necesita la app (iniciar.bat / iniciar.sh). Funciona en CPU, sin GPU.
+numpy>=1.26
+pandas>=2.1
+torch>=2.5
+flask>=3.0
+scipy>=1.11
+requests>=2.31
+python-calamine>=0.2
