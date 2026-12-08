@@ -360,8 +360,8 @@ PANT.reporte = async () => {
       <p class="rep-meta">Calculado el ${hora(D.generado)} con el GFS y nuestro modelo ${esc(D.modelo)} (celdas de 3 km). ${D.modo === "demo" ? "Estaciones de demostración." : "Estaciones del fundo."}</p>
       <section><h2>${esc(titulo)}</h2>${detalle ? `<p>${esc(detalle[0].toUpperCase() + detalle.slice(1))}.</p>` : ""}
         <table><tr><th>Estación</th><th>Estado</th><th>Mejor ventana</th><th>Lluvia</th><th>Humedad</th><th>Viento</th><th>Confianza</th></tr>
-        ${D.estaciones.map(e => { const w = mejorVentana(e.barra), v = e.variables;
-          return `<tr><td>${esc(e.nombre)}</td><td><span class="chip-est ${e.estado}">${TXT[e.estado]}</span></td><td>${w ? `${w.desde}–${horaTxt(w.hasta)}` : "Sin ventana"}</td>
+        ${D.estaciones.map(e => { const w = mejorVentana(e), v = e.variables;
+          return `<tr><td>${esc(e.nombre)}</td><td><span class="chip-est ${e.estado}">${TXT[e.estado]}</span></td><td>${w ? (w.desde === w.hasta ? horaTxt(w.desde) : `${w.desde}–${horaTxt(w.hasta)}`) : e.estado === "cri" ? "Sin ventana segura" : "Sin ventana"}</td>
             <td>${v.lluvia.valor} mm</td><td>${v.humedad.valor} %</td><td>${v.viento.valor} km/h</td><td>${e.confianza.nivel}</td></tr>`; }).join("")}</table></section>
       <section id="repCostos"><h2>Costos estimados</h2><p class="nota">Calculando…</p></section>
       <section id="repOrdenes"><h2>Órdenes del día</h2><p class="nota">Cargando…</p></section>
@@ -377,17 +377,18 @@ PANT.reporte = async () => {
   $("#imprimir").onclick = () => print();
   $("#repCsv").onclick = descargarCSV;
   $("#repWa").onclick = () => hojaWA({ texto: resumenDia(), area: "sanidad" });
+  const poner = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };   // quizá ya se salió del reporte
   try {
     const c = await apiJSON("costos", { costos: costos() });
-    $("#repCostos").innerHTML = `<h2>Costos estimados</h2><div class="duelo"><div><span class="nota">Reprogramar (cuadrilla extra)</span><b>${soles(c.total_reprogramar_soles)}</b></div>
+    poner("#repCostos", `<h2>Costos estimados</h2><div class="duelo"><div><span class="nota">Reprogramar (cuadrilla extra)</span><b>${soles(c.total_reprogramar_soles)}</b></div>
       <div><span class="nota">Aplicar igual (insumo en riesgo)</span><b>${soles(c.total_insumo_en_riesgo_soles)}</b></div></div>
-      <p class="nota">${c.aplicadores_extra ? `+${c.aplicadores_extra} aplicadores sobre ${c.aplicadores_normales}; ${c.horas_utiles_promedio} h útiles de 7. ` : ""}${esc(c.nota)}</p>`;
-  } catch (e) { $("#repCostos").innerHTML = `<h2>Costos estimados</h2><p class="nota">${esc(e.message)}</p>`; }
+      <p class="nota">${c.aplicadores_extra ? `+${c.aplicadores_extra} aplicadores sobre ${c.aplicadores_normales}; ${c.horas_utiles_promedio} h útiles de 7. ` : ""}${esc(c.nota)}</p>`);
+  } catch (e) { poner("#repCostos", `<h2>Costos estimados</h2><p class="nota">${esc(e.message)}</p>`); }
   try {
     const o = (await apiJSON("ordenes?dia=" + D.dia)).ordenes;
-    $("#repOrdenes").innerHTML = `<h2>Órdenes del día</h2>` + (o.length ? `<table><tr><th>Área</th><th>Instrucción</th><th>Estado</th></tr>${o.map(x =>
-      `<tr><td>${esc(x.destino_nombre)}</td><td>${esc(x.instruccion)}</td><td>${EST_ORDEN[x.estado]}</td></tr>`).join("")}</table>` : `<p class="nota">Sin órdenes registradas.</p>`);
-  } catch (e) { $("#repOrdenes").innerHTML = `<h2>Órdenes del día</h2><p class="nota">${esc(e.message)}</p>`; }
+    poner("#repOrdenes", `<h2>Órdenes del día</h2>` + (o.length ? `<table><tr><th>Área</th><th>Instrucción</th><th>Estado</th></tr>${o.map(x =>
+      `<tr><td>${esc(x.destino_nombre)}</td><td>${esc(x.instruccion)}</td><td>${EST_ORDEN[x.estado]}</td></tr>`).join("")}</table>` : `<p class="nota">Sin órdenes registradas.</p>`));
+  } catch (e) { poner("#repOrdenes", `<h2>Órdenes del día</h2><p class="nota">${esc(e.message)}</p>`); }
 };
 
 /* ------------------------------------------------------------------ asistente */
@@ -398,12 +399,12 @@ const md = t => esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/\n/g, "<br>")
 function tarjeta(t) {
   const punto = e => `<i class="punto ${e}"></i>`;
   if (t.tipo === "resumen") return `<div class="tarjeta"><div class="t-cab">Semáforo · ${esc(fecha(t.dia))}</div>
-    <ul class="t-lista">${t.estaciones.map(e => `<li>${punto(e.estado)}<b>${esc(e.nombre)}</b><span>${VERBO[e.estado]}${e.ventana ? " · " + esc(e.ventana) : ""}</span></li>`).join("")}</ul>
+    <ul class="t-lista">${t.estaciones.map(e => `<li>${punto(e.estado)}<b>${esc(e.nombre)}</b><span>${VERBO[e.estado]}${e.ventana ? " · " + esc(e.ventana) : e.estado === "cri" ? " · sin ventana segura" : ""}</span></li>`).join("")}</ul>
     <a class="t-acc" href="#/inicio">Ver Mañana</a></div>`;
   if (t.tipo === "estacion") return `<div class="tarjeta"><div class="t-cab">${punto(t.estado)}${esc(t.nombre)} · ${TXT[t.estado]}</div>
     <div class="t-cifras"><span><b>${t.humedad} %</b>humedad</span><span><b>${t.lluvia} mm</b>lluvia</span><span><b>${t.viento}</b>km/h</span><span><b>${t.tmin} °C</b>mín.</span></div>
     ${t.barra ? `<div class="t-tira" aria-label="Hora por hora">${t.barra.filter(b => b.h <= 9).map(b => `<span class="e-${b.e}"><i></i>${b.h}</span>`).join("")}</div>` : ""}
-    <p class="nota">${t.ventana ? "Mejor ventana: " + esc(t.ventana) : "Sin ventana buena antes de las 9"}</p><a class="t-acc" href="#/estacion/${esc(t.id)}">Abrir estación</a></div>`;
+    <p class="nota">${t.ventana ? "Mejor ventana: " + esc(t.ventana) : t.estado === "cri" ? "Sin ventana segura antes de las 9" : "Sin ventana buena antes de las 9"}</p><a class="t-acc" href="#/estacion/${esc(t.id)}">Abrir estación</a></div>`;
   if (t.tipo === "costos") return `<div class="tarjeta"><div class="t-cab">Costos estimados</div>
     <div class="duelo"><div><span class="nota">Reprogramar</span><b>${soles(t.total_reprogramar_soles)}</b></div><div><span class="nota">Insumo en riesgo</span><b>${soles(t.total_insumo_en_riesgo_soles)}</b></div></div>
     <a class="t-acc" href="#/perfil">Ajustar supuestos</a></div>`;
@@ -418,7 +419,7 @@ function tarjeta(t) {
     <button class="btn wa mini" data-wa-resumen="${esc(t.area || "sanidad")}">${ico(WA)}Elegir a quién y enviar</button></div>`;
   if (t.tipo === "confianza") return `<div class="tarjeta"><div class="t-cab">¿Cuánto confiar?</div>
     <div class="duelo"><div><span class="nota">ChecaYA</span><b>${t.aciertos}%</b><small>aciertos · error ${t.error_t} °C</small></div>
-      <div class="gris"><span class="nota">GFS solo</span><b>${t.aciertos_gfs}%</b><small>aciertos · error ${t.error_t_gfs} °C</small></div></div>
+      <div class="gris"><span class="nota">GFS corregido</span><b>${t.aciertos_gfs}%</b><small>aciertos · error ${t.error_t_gfs} °C</small></div></div>
     <ul class="t-lista">${t.estaciones.map(e => `<li><b>${esc(e.nombre)}</b><span>Confianza ${esc(e.nivel)}</span></li>`).join("")}</ul></div>`;
   if (t.tipo === "enlace") return `<a class="tarjeta t-enlace" href="${esc(t.href)}"><span>${ico('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>')}</span>
     <div><b>${esc(t.titulo)}</b><small>${esc(t.detalle)}</small></div><em>›</em></a>`;
@@ -512,7 +513,7 @@ function avisoPropuesto() {
   const max = (l, k) => Math.max(...l.map(e => +e.variables[k].valor));
   const riesgo = [lluvia.length && `lluvia de hasta ${max(lluvia, "lluvia")} mm`, hum.length && `humedad alta sostenida (hasta ${max(hum, "humedad")} %)`]
     .filter(Boolean).join(" y ");
-  const ventanas = malas.map(e => { const w = mejorVentana(e.barra); return w ? `${e.nombre} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : `${e.nombre} sin ventana`; });
+  const ventanas = malas.map(e => { const w = mejorVentana(e); return w ? `${e.nombre} ${tramo(w)}` : `${e.nombre} ${e.estado === "cri" ? "sin ventana segura" : "sin ventana"}`; });
   const todas = malas.length === D.estaciones.length, cri = malas.some(e => e.estado === "cri");
   return { titulo: cri ? "Reprogramar antes del amanecer" : "Revisar antes del amanecer",
     donde: todas ? `Las ${malas.length} estaciones` : malas.map(e => e.nombre).join(", "),

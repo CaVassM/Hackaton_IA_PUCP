@@ -160,6 +160,14 @@ def _lista(nombres):
     return ", ".join(nombres[:-1]) + " y " + nombres[-1] if len(nombres) > 1 else (nombres[0] if nombres else "ninguna")
 
 
+def _ventana_de(e):
+    """«Estación A de 8 a 9 a. m.», «… a las 9 a. m.» o «… sin ventana segura», para el texto de una orden."""
+    v = OP.ficha(e)["mejor_ventana"]
+    if not v:
+        return f"{e['nombre']} sin ventana segura" if e["estado"] == "cri" else f"{e['nombre']} sin ventana"
+    return f"{e['nombre']} {v}" if v.startswith("a las") else f"{e['nombre']} de {v}"
+
+
 def _intenciones(t):
     return [k for k, rx in INTENCIONES.items() if re.search(rx, t)]
 
@@ -279,7 +287,7 @@ def _responder_local(mensaje, ctx, historial=None):
             ctx.ejecutar("resumen_dia", {})
             return "Todo está en verde: no hace falta una orden."
         nombres = [x["nombre"] for x in objetivo]
-        ventanas = [f"{x['nombre']} de {OP.ficha(x)['mejor_ventana']}" if OP.ficha(x)["mejor_ventana"] else f"{x['nombre']} sin ventana" for x in objetivo]
+        ventanas = [_ventana_de(x) for x in objetivo]
         c = OP.estimar_costos(D, ctx.costos)
         extra = f" (+{c['aplicadores_extra']} aplicadores)" if c.get("aplicadores_extra") else ""
         texto = {"sanidad": f"Reprogramar o ajustar la aplicación de madrugada en {_lista(nombres)}. Si se aplica, usar la mejor ventana: {'; '.join(ventanas)}",
@@ -333,7 +341,7 @@ def _responder_local(mensaje, ctx, historial=None):
         _variable(ctx, "humedad", None)
         return f"Con humedad alta en {_lista([x['nombre'] for x in hum])}, la planta absorbe ~la mitad: *posterga o reduce el fertirriego* ahí."
     if "confianza" in I:
-        ctx.tarjetas.append({"tipo": "confianza", "aciertos": 80, "aciertos_gfs": 70, "error_t": 1.4, "error_t_gfs": 8.0,
+        ctx.tarjetas.append({"tipo": "confianza", "aciertos": 80, "aciertos_gfs": 70, "error_t": 1.4, "error_t_gfs": 1.5,
                              "estaciones": [{"nombre": x["nombre"], "nivel": x["confianza"]["nivel"]} for x in (([e] if e else D["estaciones"]))]})
         sug("¿Se aplica mañana?")
         return "En 12 meses acertó *8 de cada 10* alertas de humedad (el GFS, 7). Para mañana, las 21 redes del modelo coinciden."
@@ -343,13 +351,15 @@ def _responder_local(mensaje, ctx, historial=None):
     if ("ventana" in I or "decision" in I) and e_ctx:
         f = ctx.ejecutar("consultar_estacion", {"estacion": e_ctx["nombre"]})
         sug(f"¿Va a llover en {e_ctx['nombre']}?", "Avisa a Sanidad")
-        v = f"mejor ventana *{f['mejor_ventana']}*" if f["mejor_ventana"] else "sin ventana buena antes de las 9"
+        v = (f"mejor ventana *{f['mejor_ventana']}*" if f["mejor_ventana"]
+             else "sin ventana segura" if f["estado"] == "cri" else "sin ventana buena antes de las 9")
         return f"*{f['nombre']}: {f['decision_sugerida']}*, {v}."
     if e is not None:
         ctx.ejecutar("consultar_estacion", {"estacion": e["nombre"]})
         f = OP.ficha(e)
         sug(f"¿Va a llover en {e['nombre']}?", "Avisa a Sanidad")
-        return f"*{f['nombre']}: {f['decision_sugerida']}*" + (f", mejor ventana {f['mejor_ventana']}." if f["mejor_ventana"] else ".")
+        return f"*{f['nombre']}: {f['decision_sugerida']}*" + (f", mejor ventana {f['mejor_ventana']}." if f["mejor_ventana"]
+                                                              else ", sin ventana segura." if f["estado"] == "cri" else ".")
 
     # Por defecto: la decisión del día
     r = ctx.ejecutar("resumen_dia", {})

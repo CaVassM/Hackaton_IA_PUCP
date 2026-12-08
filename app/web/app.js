@@ -80,20 +80,23 @@ const hora = iso => new Date(iso).toLocaleString("es-PE", { day: "numeric", mont
 function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, 3000); }
 function aviso(t, clase) { const b = $("#aviso"); b.hidden = !t; b.className = "aviso " + (clase || ""); b.textContent = t || ""; }
 
-/* Mejor tramo seguido para aplicar entre 3 y 9 a. m.: primero horas en verde, si no hay, en ámbar. */
-function mejorVentana(barra) {
-  const dentro = barra.filter(b => b.h <= 9);
-  for (const acepta of [["ok"], ["ok", "mod"]]) {
+/* Mejor tramo seguido para aplicar entre 3 y 9 a. m.: primero horas en verde, si no hay, en ámbar.
+   Si la estación está para reprogramar solo cuenta el verde (el tramo sin riesgo), aunque sea una sola hora. */
+function mejorVentana(e) {
+  const dentro = e.barra.filter(b => b.h <= 9), cri = e.estado === "cri";
+  for (const acepta of cri ? [["ok"]] : [["ok"], ["ok", "mod"]]) {
     let mejor = null, ini = null;
     dentro.forEach((b, i) => {
       if (acepta.includes(b.e)) { if (ini === null) ini = i; const largo = i - ini + 1;
         if (!mejor || largo > mejor.largo) mejor = { ini, fin: i, largo }; }
       else ini = null;
     });
-    if (mejor && mejor.largo >= 2) return { desde: dentro[mejor.ini].h, hasta: dentro[mejor.fin].h, i0: mejor.ini, i1: mejor.fin, tipo: acepta.length === 1 ? "ok" : "mod" };
+    if (mejor && mejor.largo >= (cri ? 1 : 2)) return { desde: dentro[mejor.ini].h, hasta: dentro[mejor.fin].h, i0: mejor.ini, i1: mejor.fin, tipo: acepta.length === 1 ? "ok" : "mod" };
   }
   return null;
 }
+const tramo = (w, de = "de ") => w.desde === w.hasta ? `a las ${horaTxt(w.desde)}` : `${de}${horaTxt(w.desde)} a ${horaTxt(w.hasta)}`;
+const sinVentana = e => e.estado === "cri" ? "sin ventana segura" : "sin ventana buena";
 
 async function cargar(refrescar) {
   const r = await fetch(api("pronostico" + (refrescar ? "?refrescar=1" : "")), { cache: "no-store", headers: cabeceras() });
@@ -110,17 +113,17 @@ function avisoDe(j) {
 
 /* ------------------------------------------------------------------ textos para compartir */
 function resumen(e) {
-  const v = e.variables, R = ROLES[rol || "jefe"], w = mejorVentana(e.barra);
+  const v = e.variables, R = ROLES[rol || "jefe"], w = mejorVentana(e);
   return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}`,
-    `${e.nombre}: *${TXT[e.estado].toUpperCase()}*${w ? ` · mejor ventana ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ""}`,
+    `${e.nombre}: *${TXT[e.estado].toUpperCase()}*${w ? ` · mejor ventana ${tramo(w, "")}` : ""}`,
     `Lluvia ${v.lluvia.valor} mm · Humedad: ${v.humedad.detalle.toLowerCase()} · Viento máx. ${v.viento.valor} km/h · DPV ${v.dpv.valor} hPa`,
     `Acciones (${R.nombre}):`, ...tareasDe(rol || "jefe", e).map(a => `• ${a[0]}: ${a[1]}`),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 function resumenDia() {
   return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
-    ...D.estaciones.map(e => { const w = mejorVentana(e.barra);
-      return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? `, ${e.estado === "cri" ? "única ventana posible" : "mejor ventana"} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ", sin ventana buena"}`; }),
+    ...D.estaciones.map(e => { const w = mejorVentana(e);
+      return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? `, ${e.estado === "cri" ? "única ventana posible" : "mejor ventana"} ${tramo(w)}` : `, ${sinVentana(e)}`}`; }),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 async function copiar(t) {
@@ -256,7 +259,7 @@ function titular(n, total) {
 PANT.inicio = () => {
   const n = D.conteo, total = D.estaciones.length, llueve = D.estaciones.some(e => e.variables.lluvia.estado !== "ok");
   const [respuesta, detalle] = titular(n, total);
-  const zonas = D.zonas.length ? `<ul>${D.zonas.map(z => `<li><i class="punto ${z.nivel}"></i><span><b>${z.km2} km²</b> · ${z.alt_min.toLocaleString("es-PE")}–${z.alt_max.toLocaleString("es-PE")} m<small>a ${z.dist_km} km de ${esc(z.cerca_de)}</small></span></li>`).join("")}</ul>`
+  const zonas = D.zonas.length ? `<ul>${D.zonas.map(z => `<li><i class="punto ${z.nivel}"></i><span><b>${z.km2.toLocaleString("es-PE")} km²</b> · ${z.alt_min.toLocaleString("es-PE")}–${z.alt_max.toLocaleString("es-PE")} m<small>${z.dist_km ? `a ${z.dist_km} km de` : "incluye"} ${esc(z.cerca_de)}</small></span></li>`).join("")}</ul>`
     : `<p class="nota">Sin zonas húmedas cerca del fundo.</p>`;
   const pildoras = [["ok", "bien"], ["mod", "con cuidado"], ["cri", "reprogramar"]].filter(([k]) => n[k]).map(([k, t]) => `<span class="pild ${k}"><b>${n[k]}</b>${t}</span>`).join("");
   const RAP = [["#/asistente", "Preguntar", '<path d="M12 3l1.8 4.7L18 9.5l-4.2 1.8L12 16l-1.8-4.7L6 9.5l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'],
@@ -273,7 +276,7 @@ PANT.inicio = () => {
       <nav class="rapidas" aria-label="Acciones rápidas">${RAP.map(([h, t, i]) => h === "wa"
         ? `<button id="rapWa" class="rap wa">${ico(i)}<span>${t}</span></button>` : `<a class="rap" href="${h}">${ico(i)}<span>${t}</span></a>`).join("")}</nav>
       ${n.ok === total ? `<section class="impacto verde"><div class="imp-cab"><span>Todo en verde</span><b>Aplica normal</b></div><p class="nota">Turno habitual de 3 a 9 a. m. en las ${total} estaciones.</p></section>`
-        : `<section class="impacto" id="impacto" aria-live="polite"><div class="imp-cab"><span>Decidir hoy te ahorra</span><b class="imp-total" id="impTotal">S/ —</b></div>
+        : `<section class="impacto" id="impacto" aria-live="polite"><div class="imp-cab"><span>Decidir hoy te ahorra</span><b class="imp-total" id="impTotal">…</b></div>
         <div class="imp-barras"><div><span>Aplicar igual · insumo en riesgo</span><i class="mala" id="impMala"></i><b id="impMalaV">…</b></div>
           <div><span>Reprogramar · cuadrilla extra</span><i class="buena" id="impBuena"></i><b id="impBuenaV">…</b></div></div>
         <a class="imp-acc" href="#/perfil">Ajustar mis costos ›</a></section>`}
@@ -323,10 +326,13 @@ async function impacto() {
   if (!mala) { $("#impacto").hidden = true; return; }
   $("#impMalaV").textContent = soles(mala); $("#impBuenaV").textContent = soles(buena);
   requestAnimationFrame(() => { $("#impMala").style.width = "100%"; $("#impBuena").style.width = Math.max(3, buena / mala * 100) + "%"; });
-  const el = $("#impTotal"), t0 = performance.now(), dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
-  const paso = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1; el.textContent = soles(Math.round(ahorro * (1 - Math.pow(1 - k, 3))));
+  const el = $("#impTotal"), t0 = performance.now(), dur = 1100;
+  const final = () => { el.textContent = soles(Math.round(ahorro)); };
+  if (document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return final();
+  const paso = t => { const k = Math.max(0, Math.min(1, (t - t0) / dur)); el.textContent = soles(Math.round(ahorro * (1 - Math.pow(1 - k, 3))));
     if (k < 1 && document.body.contains(el)) requestAnimationFrame(paso); };
   requestAnimationFrame(paso);
+  setTimeout(final, dur + 200);             // si el navegador no llega a dibujar la animación
 }
 
 function descargarCSV() {
@@ -338,20 +344,23 @@ function descargarCSV() {
 
 PANT.estacion = id => {
   const e = est(id); if (!e) { location.hash = "#/inicio"; return; }
-  const v = e.variables, R = ROLES[rol], w = mejorVentana(e.barra), sd = e.confianza.sd_hr;
+  const v = e.variables, R = ROLES[rol], w = mejorVentana(e), sd = e.confianza.sd_hr;
+  /* Crítico por la lluvia del día con la ventana casi seca: que el detalle diga por qué es crítico. */
+  const detalle = k => k === "lluvia" && v.lluvia.estado === "cri" && v.lluvia.ventana_mm < 0.5
+    ? `Lluvia del día: riesgo de partidura (${v.lluvia.ventana_mm.toFixed(1)} mm entre 3 y 11 a. m.)` : v[k].detalle.replace(/\.\s*$/, "");
   const nivel = e.confianza.nivel === "alta" ? 3 : e.confianza.nivel === "media" ? 2 : 1;
   P.innerHTML = cielo(v.lluvia.estado !== "ok" ? "tormenta" : "alba", `<a class="volver" href="#/inicio">‹ Todas las estaciones</a>
       <h1>${esc(e.nombre)}</h1>
       <div class="respuesta" style="font-size:24px">${VERBO[e.estado]} ${cuando().toLowerCase()}</div>
       <p class="sub">Celda de 3 km a ${e.alt_celda.toLocaleString("es-PE")} m.${e.maps ? ` <a href="${esc(e.maps)}" target="_blank" rel="noopener" style="color:var(--alba-claro)">Ver en el mapa</a>` : ""}</p>`) + `
     <div class="cuerpo">
-      <section class="bloque"><h2>${w ? `Mejor ventana: de ${w.desde} a ${horaTxt(w.hasta)}${w.tipo === "mod" ? ", con cuidado" : ""}` : "Sin una ventana buena antes de las 9"}</h2>
+      <section class="bloque"><h2>${w ? `Mejor ventana: ${w.desde === w.hasta ? tramo(w) : `de ${w.desde} a ${horaTxt(w.hasta)}`}${w.tipo === "mod" ? ", con cuidado" : ""}` : e.estado === "cri" ? "Sin ventana segura antes de las 9" : "Sin una ventana buena antes de las 9"}</h2>
         <div class="horas" id="horas">${w ? `<span class="mejor" style="left:calc(${w.i0} * (100% + 4px) / 9);width:calc(${w.i1 - w.i0 + 1} * (100% + 4px) / 9 - 4px)">mejor</span>` : ""}
           ${e.barra.map((b, i) => `<button class="e-${b.e} ${b.h > 9 ? "fuera" : ""}" data-b="${i}" aria-pressed="false" aria-label="${horaTxt(b.h)}: ${TXT[b.e]}">${b.h}</button>`).join("")}</div>
         <div class="detalle-hora" id="hdet" aria-live="polite">Toca una hora para ver humedad, temperatura, lluvia y viento. Las 10 y 11 solo cuentan si llueve.</div></section>
       <dl class="vars">${["humedad", "lluvia", "viento", "dpv", "temperatura"].map(k => `<div class="var">
         <dt>${ico(IV[k])}${NOMBRE_VAR[k]}</dt><dd class="val">${v[k].valor} <small>${v[k].unidad}</small></dd><dd>${estado(v[k].estado)}</dd>
-        <dd class="reg">${esc(v[k].detalle.replace(/\.\s*$/, ""))}${v[k].fuente ? ". Fuente: " + esc(v[k].fuente) : ""}.</dd></div>`).join("")}
+        <dd class="reg">${esc(detalle(k))}${v[k].fuente ? ". Fuente: " + esc(v[k].fuente) : ""}.</dd></div>`).join("")}
         <div class="var"><dt>Estado general</dt><dd class="val" style="font-size:22px">${TXT[e.estado]}</dd><dd class="reg">Lo decide la peor de lluvia y humedad.</dd></div></dl>
       <div class="confi"><span class="barras" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= nivel ? "on" : ""}" style="height:${8 + i * 5}px"></i>`).join("")}</span>
         <div><b>Confianza ${e.confianza.nivel}</b><div class="nota">Las 21 redes del modelo varían ±${sd} % en humedad.${e.corregido ? " Corregido con el historial de esta estación." : ""}</div></div></div>
@@ -386,8 +395,8 @@ function reporte(tipo) {
   const lista = D.estaciones, marca = { ok: "🟢", mod: "🟡", cri: "🔴" };
   const humedas = lista.filter(e => e.estado !== "ok"), lluvia = lista.filter(e => e.variables.lluvia.estado !== "ok");
   const nombres = l => l.map(e => e.nombre).join(", ") || "ninguna";
-  const linea = e => { const w = mejorVentana(e.barra);
-    return `${marca[e.estado]} *${e.nombre}*: ${VERBO[e.estado].toLowerCase()}${w ? `, mejor de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ", sin ventana buena"}. Lluvia ${e.variables.lluvia.valor} mm.`; };
+  const linea = e => { const w = mejorVentana(e);
+    return `${marca[e.estado]} *${e.nombre}*: ${VERBO[e.estado].toLowerCase()}${w ? `, mejor ${tramo(w)}` : `, ${sinVentana(e)}`}. Lluvia ${e.variables.lluvia.valor} mm.`.replace("m.. ", "m. "); };
   const cab = [`*${lluvia.length ? "Alerta de lluvia" : "Plan de madrugada"} · ${DESTINOS[tipo]}*`, `${cuando()} ${fecha(D.dia, true)}, de 3 a 9 a. m.`, ""];
   let cuerpo;
   if (tipo === "sanidad") cuerpo = [...lista.map(linea), "", "*Qué hacer*",
@@ -618,7 +627,8 @@ const MEDIDO = `<section class="bloque"><h2>Lo que medimos en 12 meses</h2>
     <p class="nota">Diciembre 2025 a noviembre 2026, 6 estaciones del fundo, hora por hora.</p>
     <div class="duelo"><div class="gana"><span class="nota">Avisos de humedad alta acertados</span><b>80 %</b></div><div><span class="nota">GFS con la misma corrección</span><b>70 %</b></div></div>
     <p class="nota">De 641 días con humedad alta por estación. 1 de cada 5 avisos fue falso (GFS: 23 %).</p>
-    <div class="duelo" style="margin-top:10px"><div class="gana"><span class="nota">Error de temperatura</span><b>1.4 °C</b></div><div><span class="nota">GFS sin modelo</span><b>8.0 °C</b></div></div>
+    <div class="duelo" style="margin-top:10px"><div class="gana"><span class="nota">Error de temperatura con corrección</span><b>1.4 °C</b></div><div><span class="nota">GFS con la misma corrección</span><b>1.5 °C</b></div></div>
+    <p class="nota">GFS: 8.0 °C sin corregir.</p>
     <p class="nota">Medido con pronósticos de pocas horas: a un día el resultado será algo peor. Por eso la app pide anotar cómo amaneció.</p></section>`;
 PANT.confianza = async () => {
   P.innerHTML = cielo("alba", `<h1>¿Cuánto acierta?</h1><p class="sub">Lo que habría dicho la app, comparado hora por hora con lo que midieron sus estaciones.</p>`) +
@@ -689,10 +699,12 @@ PANT.perfil = () => {
 
 const PASOS = ["Bajando el pronóstico global (GFS)…", "Corriendo las 21 redes del modelo…", "Bajando a celdas de 3 km…", "Armando el semáforo de cada estación…"];
 let paso = 0;
+/* La versión en línea no calcula nada: sirve el último pronóstico (la marca la pone exportar_vercel.py). */
+const EN_LINEA = document.documentElement.hasAttribute("data-instantanea");
 function calculando() {
   $("#tabbar").hidden = true;
-  P.innerHTML = `<div class="espera"><div class="sol-carga"></div><h2>Calculando el pronóstico a 3 km</h2>
-    <p id="paso">${PASOS[paso]}</p><p class="nota" style="color:#CBBEE2">La primera vez puede tardar hasta un minuto.</p></div>`;
+  P.innerHTML = `<div class="espera"><div class="sol-carga"></div><h2>${EN_LINEA ? "Pronóstico" : "Calculando el pronóstico"} a 3 km</h2>
+    ${EN_LINEA ? "<p>Cargando el último pronóstico…</p>" : `<p id="paso">${PASOS[paso]}</p><p class="nota" style="color:#CBBEE2">La primera vez puede tardar hasta un minuto.</p>`}</div>`;
 }
 
 /* Sin servidor o sin pronóstico: explica qué hacer y ofrece un ejemplo marcado como tal. */
@@ -719,11 +731,23 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalar = e;
 const TABS = ["inicio", "mapa", "asistente", "ordenes", "perfil"];
 const PESTANA = { estacion: "inicio", accion: "inicio", confianza: "perfil", reporte: "ordenes" };
 
+/* Una sola transición a la vez: dos encadenadas se superponen y el navegador aborta la primera. */
+let transicion = null, transicionPinto = false;
 function render() {
-  if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && render.lista) {
-    document.startViewTransition(pintar); return;
+  if (transicion) {
+    if (!transicionPinto) return;                 // la que está en curso pintará la pantalla de la dirección actual
+    transicion.skipTransition(); pintar(); return;
   }
-  render.lista = true; pintar();
+  const animar = document.startViewTransition && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches && render.lista;
+  render.lista = true;
+  if (!animar) return pintar();
+  transicionPinto = false;
+  try { transicion = document.startViewTransition(() => { transicionPinto = true; pintar(); }); }
+  catch (e) { transicion = null; return pintar(); }
+  const nada = () => {};                          // si la animación falla, la pantalla ya cambió sin ella
+  transicion.ready.catch(nada);
+  transicion.updateCallbackDone.catch(e => console.error(e));
+  transicion.finished.catch(nada).finally(() => { transicion = null; });
 }
 function pintar() {
   limpiarMapas(); P.classList.remove("lleno");

@@ -30,6 +30,10 @@ for viejo in DESTINO.iterdir():                     # conserva .vercel (el enlac
 for f in PY:
     shutil.copy2(APP / f, DESTINO / "app" / f)
 shutil.copytree(APP / "web", DESTINO / "app" / "web")
+inicio = DESTINO / "app" / "web" / "index.html"        # marca para que la pantalla de carga no diga que está calculando
+html = inicio.read_text(encoding="utf-8")
+assert '<html lang="es">' in html
+inicio.write_text(html.replace('<html lang="es">', '<html lang="es" data-instantanea>'), encoding="utf-8")
 shutil.copy2(pron, DESTINO / "app" / "datos" / "pronostico_demo.json")
 (DESTINO / "requirements.txt").write_text("flask>=3.0\nanthropic>=0.100\n", encoding="utf-8")
 (DESTINO / "index.py").write_text('''"""Entrada de Vercel: ChecaYA en modo de demostración en línea."""

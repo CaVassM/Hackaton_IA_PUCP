@@ -716,3 +716,18 @@ a.zonas { text-decoration: none; color: inherit; background: #fff; border: 1px s
 .imp-acc { font-size: 13.5px; font-weight: 700; color: var(--lima); text-decoration: none; position: relative; z-index: 1; }
 .impacto.verde { background: linear-gradient(150deg, #2E7D3A, #1F5A29); box-shadow: 0 14px 34px rgba(46,125,58,.3); }
 .impacto.verde .nota { color: #DFF3D6; }
+
+/* Los tres destinos no caben en una fila a 390 px: el tercero baja en vez de quedar cortado. */
+.capas[aria-label="Para quién"] { flex-wrap: wrap; }
+
+/* Estado de la estación en la tabla del reporte: mismos colores que en el resto de la app. */
+.chip-est.ok { background: var(--ok-bg); color: var(--ok); } .chip-est.mod { background: var(--mod-bg); color: var(--mod); }
+.chip-est.cri { background: var(--cri-bg); color: var(--cri); }
+/* El reporte cabe en el ancho del celular: la tabla se compacta y, si aun así no entra, se desplaza dentro de su sección. */
+@media screen {
+  .reporte > * { min-width: 0; }
+  .reporte section { overflow-x: auto; }
+  .reporte th, .reporte td { padding-left: 2px; padding-right: 2px; }
+  .reporte th { font-size: 11px; }
+  .reporte td .chip-est { padding: 2px 6px; }
+}

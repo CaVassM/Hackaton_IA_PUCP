@@ -144,10 +144,12 @@ def editar(modo, oid, instruccion, quien="Jefe de Fundo"):
 
 
 # --------------------------------------------------------------------------- lectura del pronóstico
-def mejor_ventana(barra):
-    """Tramo seguido más largo entre 3 y 9 a. m.: primero en verde; si no hay, en ámbar (igual que la app)."""
+def mejor_ventana(barra, estado=None):
+    """Tramo seguido más largo entre 3 y 9 a. m.: primero en verde; si no hay, en ámbar (igual que la app).
+    Si la estación está para reprogramar (estado 'cri') solo cuenta el verde, aunque sea una sola hora."""
     dentro = [b for b in barra if b["h"] <= 9]
-    for acepta in (("ok",), ("ok", "mod")):
+    cri = estado == "cri"
+    for acepta in (("ok",),) if cri else (("ok",), ("ok", "mod")):
         mejor, ini = None, None
         for i, b in enumerate(dentro):
             if b["e"] in acepta:
@@ -156,7 +158,7 @@ def mejor_ventana(barra):
                     mejor = (ini, i)
             else:
                 ini = None
-        if mejor and mejor[1] - mejor[0] >= 1:
+        if mejor and mejor[1] - mejor[0] >= (0 if cri else 1):
             return {"desde": dentro[mejor[0]]["h"], "hasta": dentro[mejor[1]]["h"], "tipo": "ok" if len(acepta) == 1 else "mod"}
     return None
 
@@ -172,7 +174,9 @@ def fecha_txt(iso):
 
 
 def ventana_txt(w):
-    return f"{w['desde']} a {hora_txt(w['hasta'])}" if w else None
+    if not w:
+        return None
+    return f"a las {hora_txt(w['hasta'])}" if w["desde"] == w["hasta"] else f"{w['desde']} a {hora_txt(w['hasta'])}"
 
 
 def hora_txt(h):
@@ -181,7 +185,7 @@ def hora_txt(h):
 
 def ficha(e):
     """Lo esencial de una estación, en palabras y números, para el agente y el reporte."""
-    v, w = e["variables"], mejor_ventana(e["barra"])
+    v, w = e["variables"], mejor_ventana(e["barra"], e["estado"])
     return {"id": e["id"], "nombre": e["nombre"], "estado": e["estado"], "estado_texto": TEXTO[e["estado"]],
             "decision_sugerida": VERBO[e["estado"]],
             "mejor_ventana": ventana_txt(w),
