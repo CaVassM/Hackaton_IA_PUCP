@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-title Agroclima Huaylas
+title ChecaYA
 cd /d "%~dp0"
 echo.
-echo  === Agroclima Huaylas ===
+echo  === ChecaYA ===
 echo.
 
 rem 1) Buscar Python 3.11 o superior (primero el lanzador "py", luego "python")

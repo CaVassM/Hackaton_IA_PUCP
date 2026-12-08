@@ -1,4 +1,4 @@
-# Agroclima Huaylas · semáforo hiperlocal para la aplicación de la madrugada
+# ChecaYA · el supervisor de campo que decide contigo la aplicación de la madrugada
 
 **Hackathon IA PUCP 2026** (DSC PUCP × Grupo IA-PUCP)
 
@@ -7,6 +7,7 @@
 **Video pitch:** [LINK VIDEO]
 **Integrantes:** [INTEGRANTES]
 **Reporte del producto:** [REPORTE_PRODUCTO.md](REPORTE_PRODUCTO.md)
+**App en línea (demostración):** https://checaya-nine.vercel.app — entrar con «Entrar en modo demostración»
 
 ## Qué hace y para quién
 
@@ -18,15 +19,31 @@ Es una app móvil para el **Jefe de Fundo** y el **Supervisor de Riego** de un f
 4. Muestra un **semáforo por estación**, la barra hora por hora y las acciones según el perfil, y prepara el mensaje de **WhatsApp** para Sanidad, Riego o RR. HH.
 5. Une las celdas de riesgo del mapa en **zonas** y dice cuánto coinciden las 21 redes del ensamble.
 
+6. Un **asistente** (chat) hace el trabajo de supervisión: consulta estaciones, estima costos, propone órdenes y arma el reporte. **La decisión final es del profesional**: toda orden nace en borrador y solo sale por WhatsApp cuando el Jefe de Fundo la aprueba.
+
 La **lluvia no la predice el modelo**: es la del GFS en el punto de cada estación.
 
 | Pantalla | Para qué |
 |---|---|
 | Mañana | Semáforo por estación, zonas de riesgo y resumen para WhatsApp |
 | Estación | Barra 3–11 a. m., humedad, lluvia, viento, DPV, temperatura y confianza |
-| Acción | Tareas según el perfil y mensaje listo para enviar |
+| Ingreso | Rostro o huella (passkey del equipo), clave del fundo o modo demostración |
+| Acción | Tareas según el perfil, mensaje listo para WhatsApp y «Guardar como orden por aprobar» |
 | Mapa 3 km | Imagen satelital con las celdas del modelo: riesgo, humedad, temperatura, viento, lluvia (GFS) y DPV |
-| Aciertos | Error del modelo contra las estaciones, frente al GFS sin modelo |
+| Asistente | Chat: «¿se aplica mañana?», «¿cuánto cuesta reprogramar?», «avisa a Sanidad», «genera el reporte». Responde con tarjetas que llevan a cada pantalla |
+| Órdenes | Borrador → aprobada → enviada por WhatsApp → confirmada → cerrada, con historial de quién y cuándo |
+| Reporte | Hoja del día para imprimir o guardar en PDF: semáforo, costos, órdenes y firma del Jefe de Fundo |
+| Aciertos | Lo medido en 12 meses y, con el historial de las estaciones, el error del modelo frente al GFS |
+| Perfil | Rol, costos del fundo (supuestos editables), contactos de WhatsApp por área y sesión |
+
+### Asistente
+
+Funciona de dos formas, y la app no cambia entre una y otra:
+
+- **Con Claude** (`claude-opus-5-5`): si la computadora que corre el servidor tiene la variable `ANTHROPIC_API_KEY` (o está en `../estaciones_privado/.env`) y el paquete `anthropic`. Claude solo llama a herramientas de la app (resumen, estación, costos, proponer orden, reporte): **las cifras salen siempre del modelo de pronóstico**, no del LLM.
+- **Modo local**, sin clave ni internet adicional: entiende las mismas peticiones con reglas simples en español. Para forzarlo: `CHECAYA_IA=local`.
+
+Los costos son estimaciones con supuestos que el fundo cambia en Perfil (jornal, aplicadores, hectáreas, insumo); la pérdida de ~50 % del insumo con humedad alta es testimonio de un supervisor, por validar.
 
 ## Instalar y ejecutar
 
@@ -41,6 +58,16 @@ python app/servidor.py                                   # http://localhost:8000
 ```
 
 Sin la web, `python app/motor.py` imprime el semáforo de mañana.
+
+### Versión en línea (Vercel)
+
+https://checaya-nine.vercel.app sirve la misma app con estaciones de demostración y el **último pronóstico calculado con nuestro modelo** (la fecha y hora se ven en la barra superior). Vercel no corre PyTorch, así que ahí no se recalcula: el pronóstico del día lo calcula la app local. En esa versión las órdenes se guardan en el propio celular. Para publicar un pronóstico nuevo:
+
+```bash
+python app/servidor.py                      # recalcula el pronóstico con el GFS más reciente
+python app/exportar_vercel.py               # arma ../despliegue_vercel (sin datos privados)
+cd ../despliegue_vercel && vercel deploy --prod
+```
 
 ### En el celular, con el túnel de Cloudflare
 
@@ -67,6 +94,8 @@ Para el modo privado, crea **fuera del repositorio** la carpeta `../estaciones_p
 - `.env`: `AGRO_TOKEN=una-clave-larga`.
 
 `python app/servidor.py --abrir` abre el navegador ya con la clave. No compartas ese enlace.
+
+**Ingreso.** La app pide rostro o huella, clave o «Entrar en modo demostración» (un toque, estaciones ficticias). La primera vez se entra con la clave `AGRO_TOKEN` y la app ofrece activar el rostro o la huella del propio equipo (passkey WebAuthn: Face ID, Windows Hello o huella; funciona en `localhost` y en el túnel HTTPS). Las órdenes se guardan en `app/datos/` (no se sube al repositorio).
 
 ### Comparar con las estaciones (opcional)
 

@@ -1,5 +1,6 @@
 """
-Agroclima Huaylas · servidor local. Sirve la app móvil y calcula el pronóstico con el modelo del equipo.
+ChecaYA · servidor local. Sirve la app móvil, calcula el pronóstico con el modelo del equipo y atiende al
+asistente, las órdenes y los reportes.
 
     python app/servidor.py            # abre http://localhost:8000
     python app/servidor.py --abrir    # además abre el navegador
@@ -22,8 +23,15 @@ from pathlib import Path
 
 from flask import Flask, jsonify, redirect, request, send_from_directory
 
-import motor
-import privado
+import privado  # noqa: I001  (primero: carga ../estaciones_privado/.env)
+import agente
+import operaciones as OP
+
+# Despliegue de demostración (p. ej. Vercel): sirve el último pronóstico calculado con el modelo en app/datos/,
+# sin PyTorch, y las órdenes viajan con el propio equipo. La app completa corre con  python app/servidor.py.
+INSTANTANEA = os.environ.get("CHECAYA_INSTANTANEA") == "1"
+if not INSTANTANEA:
+    import motor
 
 APP = Path(__file__).resolve().parent
 WEB = APP / "web"
@@ -54,11 +62,15 @@ def con_clave():
 
 
 def vencido():
+    if INSTANTANEA:
+        return False
     d = _ultimo["demo"]
     return d is None or time.time() - _ultimo["hora"] > MAX_EDAD or d["dia"] != motor.dia_objetivo().isoformat()
 
 
 def calcular(forzar=False):
+    if INSTANTANEA:                                                  # sin modelo aquí: queda el último calculado
+        return
     antes = _ultimo["hora"]
     with _lock:
         if _ultimo["hora"] != antes or not (forzar or vencido()):      # otro pedido ya lo calculó
@@ -87,7 +99,7 @@ VALIDACION = DATOS / "validacion.json"
 
 def validar_en_fondo():
     """Compara el modelo con las estaciones sin bloquear la app. No toca la corrección (ver validar_estaciones.py)."""
-    if _val["corriendo"] or not ESTACIONES.exists() or privado.estaciones_privadas() is None:
+    if INSTANTANEA or _val["corriendo"] or not ESTACIONES.exists() or privado.estaciones_privadas() is None:
         return
 
     def correr():
@@ -132,6 +144,8 @@ def pronostico():
     if datos is None:
         return jsonify({"error": "No se pudo descargar el pronóstico: " + (_ultimo["error"] or "")}), 503
     datos = dict(datos)
+    if INSTANTANEA:
+        datos["instantanea"] = True
     if _ultimo["error"]:
         datos["aviso"] = "No se pudo actualizar; se muestra el último pronóstico calculado."
     return jsonify(datos)
@@ -151,8 +165,90 @@ def pronostico_csv():
             filas.append(";".join(str(x) for x in (d["dia"], e["nombre"], e["estado"], b["h"], b["e"], b.get("hr", ""),
                                                   str(b.get("t", "")).replace(".", ","), str(b.get("ll", "")).replace(".", ","), b.get("v", ""))))
     r = app.response_class("﻿" + "\n".join(filas), mimetype="text/csv")
-    r.headers["Content-Disposition"] = 'attachment; filename="agroclima_' + d['dia'] + '.csv"'
+    r.headers["Content-Disposition"] = 'attachment; filename="checaya_' + d['dia'] + '.csv"'
     return r
+
+
+def modo_pedido():
+    """El modo real del pronóstico que recibe este pedido ('privado' solo con clave válida)."""
+    return "privado" if con_clave() and _ultimo["privado"] else "demo"
+
+
+def pronostico_listo():
+    if vencido():
+        calcular()
+    return datos_para_este_pedido()
+
+
+@app.get("/api/estado")
+def estado():
+    return jsonify({"ia": "claude" if agente.hay_claude() else "local", "modelo_ia": agente.MODELO_IA,
+                    "privado_disponible": bool(os.environ.get("AGRO_TOKEN")) and privado.estaciones_privadas() is not None,
+                    "instantanea": INSTANTANEA, "ordenes_en_equipo": INSTANTANEA})
+
+
+@app.post("/api/sesion")
+def sesion():
+    """Valida la clave del modo privado. La app la guarda en el equipo y la desbloquea con rostro o huella."""
+    clave = str((request.get_json(silent=True) or {}).get("clave", ""))
+    token = os.environ.get("AGRO_TOKEN")
+    if token and clave and hmac.compare_digest(clave.encode(), token.encode()):
+        return jsonify({"ok": True, "modo": "privado"})
+    time.sleep(0.8)                                              # frena a quien prueba claves
+    return jsonify({"ok": False, "error": "Clave incorrecta."})     # 200: la app lo muestra sin ensuciar la consola
+
+
+@app.post("/api/agente")
+def asistente():
+    d = pronostico_listo()
+    if d is None:
+        return jsonify({"error": "Todavía no hay pronóstico: " + (_ultimo["error"] or "")}), 503
+    j = request.get_json(silent=True) or {}
+    if not INSTANTANEA:
+        return jsonify(agente.responder(j.get("mensaje"), j.get("historial") or [], d, modo_pedido(), j.get("costos"), j.get("rol", "jefe")))
+    with OP.en_memoria(j.get("ordenes")) as m:
+        r = agente.responder(j.get("mensaje"), j.get("historial") or [], d, modo_pedido(), j.get("costos"), j.get("rol", "jefe"))
+    r["ordenes"] = m.ordenes
+    return jsonify(r)
+
+
+@app.get("/api/ordenes")
+def ordenes():
+    d = datos_para_este_pedido()
+    return jsonify({"ordenes": OP.listar(modo_pedido(), request.args.get("dia") or (d or {}).get("dia"))})
+
+
+@app.post("/api/ordenes")
+def nueva_orden():
+    d = datos_para_este_pedido()
+    j = request.get_json(silent=True) or {}
+    try:
+        o = OP.crear(modo_pedido(), j.get("destino"), j.get("instruccion"), (d or {}).get("dia") or j.get("dia"),
+                     j.get("estacion"), origen=j.get("origen", "app"), autor=j.get("quien", "Jefe de Fundo"))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(o), 201
+
+
+@app.post("/api/ordenes/<oid>")
+def mover_orden(oid):
+    j = request.get_json(silent=True) or {}
+    try:
+        if j.get("instruccion") is not None:
+            return jsonify(OP.editar(modo_pedido(), oid, j["instruccion"], j.get("quien", "Jefe de Fundo")))
+        return jsonify(OP.cambiar(modo_pedido(), oid, j.get("estado"), j.get("quien", "Jefe de Fundo")))
+    except KeyError as e:
+        return jsonify({"error": str(e.args[0])}), 404
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.post("/api/costos")
+def costos():
+    d = pronostico_listo()
+    if d is None:
+        return jsonify({"error": "Todavía no hay pronóstico."}), 503
+    return jsonify(OP.estimar_costos(d, (request.get_json(silent=True) or {}).get("costos")))
 
 
 @app.get("/api/validacion")
@@ -172,7 +268,8 @@ _leer_cache()
 if __name__ == "__main__":
     puerto = int(os.environ.get("PORT", "8000"))
     url = f"http://localhost:{puerto}"
-    print(f"Agroclima Huaylas en {url}  (Ctrl+C para salir)")
+    print(f"ChecaYA en {url}  (Ctrl+C para salir)")
+    print("Asistente: " + ("Claude (" + agente.MODELO_IA + ")" if agente.hay_claude() else "modo local (sin clave de Claude)"))
     hay_reales = privado.estaciones_privadas() is not None and os.environ.get("AGRO_TOKEN")
     print("Estaciones reales disponibles con clave." if hay_reales else "Modo demostración (estaciones ficticias).")
     if "--abrir" in sys.argv:

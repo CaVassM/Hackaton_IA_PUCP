@@ -174,8 +174,10 @@ def zonas_de_riesgo(nivel, ter, lista):
             if m.sum() < 3:
                 continue
             filas, cols = np.where(m)
-            lat, lon = ter["wrf_lats"][filas].mean(), ter["wrf_lons"][cols].mean()
-            d = [((e["lat"] - lat) ** 2 + (e["lon"] - lon) ** 2, e["nombre"]) for e in lista]
+            plat, plon = ter["wrf_lats"][filas], ter["wrf_lons"][cols]
+            # Distancia desde el píxel de la zona más cercano a cada estación (no desde el centro: cuando todo el
+            # valle es una sola zona, su centro queda lejos y la zona se perdía aunque cubra las estaciones).
+            d = [(float(((plat - e["lat"]) ** 2 + (plon - e["lon"]) ** 2).min()), e["nombre"]) for e in lista]
             alt = ter["dem"][m]
             salida.append({"nivel": nombre, "km2": round(float(m.sum() * KM2_PIXEL)),
                            "alt_min": int(np.percentile(alt, 5)), "alt_max": int(np.percentile(alt, 95)),

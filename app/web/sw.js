@@ -1,6 +1,6 @@
 // Guarda la app para abrirla sin señal; el último pronóstico se guarda aparte (localStorage).
-const C = "agroclima-v4", TEJAS = "agroclima-tejas";
-const SHELL = ["./", "app.css", "app.js", "icon.svg", "manifest.webmanifest", "fonts/bricolage-latin-wght.woff2",
+const C = "checaya-v9", TEJAS = "checaya-tejas";
+const SHELL = ["./", "app.css", "app.js", "operacion.js", "icon.svg", "icono.svg", "logo.svg", "logo-claro.svg", "manifest.webmanifest", "fonts/bricolage-latin-wght.woff2",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-latin-700-normal.woff2",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
