@@ -14,7 +14,7 @@ Un ensamble de 21 U-Net 2D ligeras (7 recetas × 3 semillas) más un ridge por p
 |---|---|
 | Arquitectura | 21 U-Net ligeras + ridge por píxel (`models/e41_e40`, el que usa el producto) |
 | Parámetros / tamaño de los pesos | 14,022,036 parámetros · 65 MB |
-| Score en el leaderboard público | 0.51286 (nuestra mejor submission, `paso4_00utc`: 0.52636) |
+| Score en el leaderboard público | 0.51286. La otra submission final, y nuestra mejor, es `paso4_semillas` (75 redes): 0.52692 |
 | Score en la validación local | 0.5185 en el corte C, usado como confirmación |
 | Tiempo de inferencia (24 horas de pronóstico) y hardware | unos 2 s en CPU (laptop con Ryzen 9 7940HX), sin GPU; aparte, la descarga del GFS |
 

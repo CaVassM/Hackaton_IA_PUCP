@@ -109,15 +109,15 @@ La app aplica `app/datos/correccion.json` si existe. Si ya existe, solo se reemp
 
 ## El modelo
 
-| | `e41_e40` (el de la app) | `paso4_00utc` |
+| Submissions finales | `e41_e40` (el de la app) | `paso4_semillas` |
 |---|---|---|
-| Arquitectura | 21 U-Net ligeras + ridge por píxel | 57 redes + ridge, ridge por hora y análogos |
-| Parámetros · tamaño | 14,022,036 · 65 MB | 81,095,556 · 396 MB |
-| Score público en Kaggle | 0.51286 | **0.52636** |
+| Arquitectura | 21 U-Net ligeras + ridge por píxel | 75 redes + ridge, ridge por hora y análogos |
+| Parámetros · tamaño | 14,022,036 · 65 MB | 116,972,940 · 541 MB |
+| Score público en Kaggle | 0.51286 | **0.52692** |
 
 Entradas: GFS de t−2 a t+2 y relieve (DEM, pendiente, orientación, profundidad de valle). La app usa `e41_e40` porque predice cualquier hora y corre rápido en CPU. Detalle en [models/README.md](models/README.md); código en [train/tautlite/](train/tautlite/).
 
-**Pesos:** todos están en [`models/`](models/); ningún archivo supera los 100 MB. Los del conjunto grande (más de 100 MB en total) están en [models/paso4_00utc](https://github.com/CaVassM/Hackaton_IA_PUCP/tree/main/models/paso4_00utc). Su memoria de análogos (`analogs.npz`) contiene datos de la competencia, así que no se publica: el notebook la regenera desde `train.npz`.
+**Pesos:** todos están en [`models/`](models/); ningún archivo supera los 100 MB. Los del conjunto grande (más de 100 MB en total) están en [models/paso4_semillas](https://github.com/CaVassM/Hackaton_IA_PUCP/tree/main/models/paso4_semillas). Su memoria de análogos (`analogs.npz`) contiene datos de la competencia, así que no se publica: el notebook la regenera desde `train.npz`.
 
 ## Reproducir las submissions
 
@@ -129,7 +129,7 @@ kaggle competitions download -c hackathon-ia-pucp-2026 && unzip hackathon-ia-puc
 jupyter notebook train/submission_notebook.ipynb
 ```
 
-- `MODO = "DESDE_PESOS"` (por defecto): carga los pesos de `models/` y genera `submission.csv` (`e41_e40`) y `submission_paso4_00utc.csv`. Se guarda con las salidas.
+- `MODO = "DESDE_PESOS"` (por defecto): carga los pesos de `models/` y genera `submission.csv` (`e41_e40`) y `submission_paso4_semillas.csv`. Se guarda con las salidas.
 - `MODO = "ENTRENAR"`: reentrena desde cero con la data oficial las redes de las recetas guardadas.
 
 ## Estructura
@@ -137,8 +137,7 @@ jupyter notebook train/submission_notebook.ipynb
 ```text
 app/      servidor.py (Flask) · motor.py (GFS → modelo → semáforo) · reglas.py (umbrales) · privado.py
           estaciones_demo.json · preparar_estaciones.py · validar_estaciones.py · web/ (app móvil)
-          ejemplo_producto.py (ejemplo de la plantilla; la app no lo usa)
-models/   pesos de e41_e40 y paso4_00utc
+models/   pesos de las finales (e41_e40, paso4_semillas) y de una submission anterior (paso4_00utc)
 train/    tautlite/ (modelo) · submission_notebook.ipynb · stacking/ (experimento descartado)
 ```
 

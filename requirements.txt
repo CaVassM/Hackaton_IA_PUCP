@@ -11,6 +11,7 @@ scipy>=1.11
 
 # app/ (servidor y análisis de zonas)
 flask>=3.0
+anthropic>=0.100     # opcional: asistente con Claude
 scipy>=1.11
 # app/preparar_estaciones.py (leer los Excel del fundo)
 python-calamine>=0.2
