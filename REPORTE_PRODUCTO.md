@@ -1,4 +1,4 @@
-# Reporte del producto · Agroclima Huaylas
+# Reporte del producto · ChecaYA
 
 **Integrantes:** [INTEGRANTES]
 **Producto:** app web instalable en el celular. Se ejecuta en local y se comparte con un túnel: ver [README](README.md).

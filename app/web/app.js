@@ -1,4 +1,4 @@
-/* Agroclima Huaylas · app móvil (una sola página, sin librerías).
+/* ChecaYA · app móvil (una sola página, sin librerías).
    Datos: ../api/pronostico y ../api/validacion del servidor (app/servidor.py). */
 "use strict";
 const $ = s => document.querySelector(s);
@@ -45,7 +45,7 @@ const ROLES = {
    de la barra de direcciones. Sin clave, el servidor entrega estaciones de demostración. */
 const enURL = new URLSearchParams(location.search);
 if (enURL.has("token")) {
-  guardar("token", enURL.get("token"));
+  guardar("token", enURL.get("token")); guardar("sesion", { modo: "privado", desde: new Date().toISOString() });
   try { localStorage.removeItem("ultimo"); } catch (e) { /* modo privado del navegador */ }
   history.replaceState(null, "", location.pathname + location.hash);
 }
@@ -110,16 +110,16 @@ function avisoDe(j) {
 /* ------------------------------------------------------------------ textos para compartir */
 function resumen(e) {
   const v = e.variables, R = ROLES[rol || "jefe"], w = mejorVentana(e.barra);
-  return [`*Agroclima Huaylas* · ${cuando()} ${fecha(D.dia)}`,
+  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}`,
     `${e.nombre}: *${TXT[e.estado].toUpperCase()}*${w ? ` · mejor ventana ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ""}`,
     `Lluvia ${v.lluvia.valor} mm · Humedad: ${v.humedad.detalle.toLowerCase()} · Viento máx. ${v.viento.valor} km/h · DPV ${v.dpv.valor} hPa`,
     `Acciones (${R.nombre}):`, ...tareasDe(rol || "jefe", e).map(a => `• ${a[0]}: ${a[1]}`),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 function resumenDia() {
-  return [`*Agroclima Huaylas* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
+  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
     ...D.estaciones.map(e => { const w = mejorVentana(e.barra);
-      return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? ` (${horaTxt(w.desde)}–${horaTxt(w.hasta)})` : ""}`; }),
+      return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? `, ${e.estado === "cri" ? "única ventana posible" : "mejor ventana"} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ", sin ventana buena"}`; }),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 async function copiar(t) {
@@ -220,7 +220,7 @@ PANT.portada = () => {
       <svg viewBox="0 0 390 170" preserveAspectRatio="none"><path d="M0 170V96l40-22 34 14 46-60 28 24 22-12 36 40 34-30 24 10 48-56 32 36 26-16 36 40 30-18 34 30v94z" fill="#2E3366"/>
       <path d="M120 28l18 22-11-3-7 8-8-11zM272 26l18 22-11-3-7 8-8-11z" fill="#EEF1F6"/>
       <path d="M0 170v-36l46-16 36 10 52-26 44 20 40-12 48 22 42-16 52 14 30-8v48z" fill="#2A2E55"/></svg>
-      <div class="marca"><img src="icon.svg" alt="">Agroclima Huaylas</div>
+      <div class="marca"><img src="icon.svg" alt="">ChecaYA</div>
       <span class="pie-foto">Cordillera Blanca y el Callejón de Huaylas. ${ATRIB}</span></div>
     <div class="texto">
       <h1>¿Se aplica mañana de madrugada?</h1>
@@ -279,14 +279,17 @@ PANT.inicio = () => {
         return `<span class="pin e-${e.estado}" style="left:${pt.x}px;top:${pt.y}px" title="${esc(e.nombre)}"></span>`; }).join(""); };
     mf.whenReady(() => { mf.fitBounds(L.latLngBounds(D.estaciones.map(posicion)).pad(.8), { animate: false, paddingTopLeft: [20, 20], paddingBottomRight: [20, 150] }); ponerPines(); }); }
   P.querySelectorAll("[data-id]").forEach(b => b.onclick = () => location.hash = "#/estacion/" + b.dataset.id);
-  $("#csv").onclick = ev => { ev.preventDefault();
-    const filas = ["dia;estacion;estado_estacion;hora;estado_hora;humedad_pct;temperatura_c;lluvia_mm;viento_kmh",
-      ...D.estaciones.flatMap(e => e.barra.map(b => [D.dia, e.nombre, e.estado, b.h, b.e, b.hr, String(b.t).replace(".", ","), String(b.ll).replace(".", ","), b.v].join(";")))];
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\n")], { type: "text/csv" }));
-    a.download = `agroclima_${D.dia}.csv`; a.click(); toast("Descargado"); };
+  $("#csv").onclick = ev => { ev.preventDefault(); descargarCSV(); };
   const rf = $("#refrescar");
   if (rf) rf.onclick = async () => { toast("Actualizando el pronóstico…"); try { await cargar(true); render(); toast("Pronóstico actualizado"); } catch (e) { toast("No se pudo actualizar: " + e.message); } };
 };
+
+function descargarCSV() {
+    const filas = ["dia;estacion;estado_estacion;hora;estado_hora;humedad_pct;temperatura_c;lluvia_mm;viento_kmh",
+      ...D.estaciones.flatMap(e => e.barra.map(b => [D.dia, e.nombre, e.estado, b.h, b.e, b.hr, String(b.t).replace(".", ","), String(b.ll).replace(".", ","), b.v].join(";")))];
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + filas.join("\n")], { type: "text/csv" }));
+    a.download = `checaya_${D.dia}.csv`; a.click(); toast("Descargado");
+}
 
 PANT.estacion = id => {
   const e = est(id); if (!e) { location.hash = "#/inicio"; return; }
@@ -303,7 +306,7 @@ PANT.estacion = id => {
         <div class="detalle-hora" id="hdet" aria-live="polite">Toca una hora para ver humedad, temperatura, lluvia y viento. Las 10 y 11 solo cuentan si llueve.</div></section>
       <dl class="vars">${["humedad", "lluvia", "viento", "dpv", "temperatura"].map(k => `<div class="var">
         <dt>${ico(IV[k])}${NOMBRE_VAR[k]}</dt><dd class="val">${v[k].valor} <small>${v[k].unidad}</small></dd><dd>${estado(v[k].estado)}</dd>
-        <dd class="reg">${esc(v[k].detalle)}${v[k].fuente ? ". Fuente: " + v[k].fuente : ""}</dd></div>`).join("")}
+        <dd class="reg">${esc(v[k].detalle.replace(/\.\s*$/, ""))}${v[k].fuente ? ". Fuente: " + esc(v[k].fuente) : ""}.</dd></div>`).join("")}
         <div class="var"><dt>Estado general</dt><dd class="val" style="font-size:22px">${TXT[e.estado]}</dd><dd class="reg">Lo decide la peor de lluvia y humedad.</dd></div></dl>
       <div class="confi"><span class="barras" aria-hidden="true">${[1, 2, 3].map(i => `<i class="${i <= nivel ? "on" : ""}" style="height:${8 + i * 5}px"></i>`).join("")}</span>
         <div><b>Confianza ${e.confianza.nivel}</b><div class="nota">Las 21 redes del modelo varían ±${sd} % en humedad.${e.corregido ? " Corregido con el historial de esta estación." : ""}</div></div></div>
@@ -359,7 +362,7 @@ function reporte(tipo) {
       c.extra === null ? "• No hay horas aplicables: reprogramar la jornada." : `• Horas útiles por estación: ${c.prom} de 7. Aplicadores: ${c.base} → *${c.necesita}* (+${c.extra}).`,
       "• Ajustar transporte de personal e insumos al nuevo horario.", "", "Responder *CONFIRMADO* para cerrar la programación."]
       : ["✅ Sin reprogramación.", `• Turno habitual de 3 a 9 a. m. con ${c.base} aplicadores.`]; }
-  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · Agroclima Huaylas, pronóstico a 3 km. Confirmar en campo._`].join("\n");
+  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · ChecaYA, pronóstico a 3 km. Confirmar en campo._`].join("\n");
 }
 const burbuja = t => esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
 let destino = null;
@@ -381,12 +384,16 @@ PANT.accion = id => {
       </section>
       <div class="acciones">
         <a class="btn wa" id="enviar" href="${wa(reporte(destino))}" target="_blank" rel="noopener">${ico(WA)}Enviar a ${DESTINOS[destino]}</a>
+        <button class="btn borde" id="comoOrden">Guardar como orden por aprobar</button>
         <button class="btn borde" id="copiar">Copiar el mensaje</button></div>
     </div>`;
   P.querySelectorAll(".tareas input").forEach((cb, j) => cb.onchange = () => { hecho[j] = cb.checked; guardar(clave, hecho); });
   P.querySelectorAll("[data-dest]").forEach(b => b.onclick = () => { destino = b.dataset.dest; const y = P.scrollTop; PANT.accion(id); P.scrollTop = y; });
   const ap = $("#aplic"); if (ap) ap.onchange = () => { guardar("aplicadores", Math.min(500, Math.max(1, Math.round(+ap.value) || 24))); const y = P.scrollTop; PANT.accion(id); P.scrollTop = y; };
   $("#copiar").onclick = () => copiar(reporte(destino));
+  $("#comoOrden").onclick = async () => {
+    const txt = `${e.nombre}: ${VERBO[e.estado].toLowerCase()}. ` + tareasDe(rol, e).map(a => `${a[0]}: ${a[1].toLowerCase()}`).join(". ") + ".";
+    try { await crearOrden(destino, txt, e.nombre, "app"); toast("Orden guardada: apruébala en Órdenes"); } catch (er) { toast(er.message); } };
 };
 
 /* ------------------------------------------------------------------ mapa satelital (Leaflet) */
@@ -560,6 +567,13 @@ PANT.mapa = () => {
   hoja(); setTimeout(() => { if (MAPA) { MAPA.invalidateSize(); animarCapa(pc); } }, 60);
 };
 
+/* Lo que ya medimos (REPORTE_PRODUCTO.md): 12 meses, 6 estaciones del fundo, cada mes evaluado sin usarlo en el ajuste. */
+const MEDIDO = `<section class="bloque"><h2>Lo que medimos en 12 meses</h2>
+    <p class="nota">Diciembre 2025 a noviembre 2026, 6 estaciones del fundo, hora por hora.</p>
+    <div class="duelo"><div class="gana"><span class="nota">Avisos de humedad alta acertados</span><b>80 %</b></div><div><span class="nota">GFS con la misma corrección</span><b>70 %</b></div></div>
+    <p class="nota">De 641 días con humedad alta por estación. 1 de cada 5 avisos fue falso (GFS: 23 %).</p>
+    <div class="duelo" style="margin-top:10px"><div class="gana"><span class="nota">Error de temperatura</span><b>1.4 °C</b></div><div><span class="nota">GFS sin modelo</span><b>8.0 °C</b></div></div>
+    <p class="nota">Medido con pronósticos de pocas horas: a un día el resultado será algo peor. Por eso la app pide anotar cómo amaneció.</p></section>`;
 PANT.confianza = async () => {
   P.innerHTML = cielo("alba", `<h1>¿Cuánto acierta?</h1><p class="sub">Lo que habría dicho la app, comparado hora por hora con lo que midieron sus estaciones.</p>`) +
     `<div class="cuerpo" id="cf"><p class="nota">Cargando la comparación…</p></div>`;
@@ -579,9 +593,9 @@ PANT.confianza = async () => {
     V = null; return;
   }
   if (!V || V.pendiente) {
-    cf.innerHTML = `<section class="bloque"><h2>Faltan los datos de sus estaciones</h2>
-      <p class="nota">Con el historial de las estaciones, la app compara sola su pronóstico con lo que midieron. Para cargarlo, en la computadora que corre la app:</p>
-      <p class="codigo">python app/preparar_estaciones.py --carpeta CARPETA_DE_LOS_EXCEL</p></section>` + bitHtml;
+    cf.innerHTML = MEDIDO + `<details class="bloque"><summary>Comparar con las estaciones de su fundo</summary>
+      <p class="nota" style="margin-top:8px">Con el historial de las estaciones, la app compara sola su pronóstico con lo que midieron. Para cargarlo, en la computadora que corre la app:</p>
+      <p class="codigo">python app/preparar_estaciones.py --carpeta CARPETA_DE_LOS_EXCEL</p></details>` + bitHtml;
     V = null;
     return;
   }
@@ -617,16 +631,13 @@ PANT.perfil = () => {
         <li>Nuestro modelo: 21 redes U-Net y un ridge que bajan humedad, temperatura y viento a celdas de 3 km. Lo entrenamos con datos WRF del Grupo IA-PUCP.</li>
         <li>La lluvia es la del GFS en cada estación: el modelo no la predice.</li>
         <li>La ubicación de las estaciones del fundo es privada: la versión pública usa estaciones de demostración.</li></ul></details>
+      ${perfilExtra()}
       <button class="btn borde" id="instalar" hidden>Instalar en el celular</button>
-      ${leer("token", null) ? '<button class="btn borde" id="salir">Salir del modo privado</button>' : ""}
     </div>`;
   P.querySelectorAll("[data-rol]").forEach(b => b.onclick = () => {
     rol = b.dataset.rol; guardar("rol", rol); P.querySelectorAll("[data-rol]").forEach(x => x.setAttribute("aria-checked", x === b)); toast("Perfil: " + ROLES[rol].nombre);
   });
-  const salir = $("#salir"); if (salir) salir.onclick = () => {
-    try { localStorage.removeItem("token"); localStorage.removeItem("ultimo"); localStorage.removeItem("bitacora"); } catch (e) { /* nada */ }
-    location.reload();
-  };
+  perfilExtraEventos();
   if (instalar) { const b = $("#instalar"); b.hidden = false; b.onclick = () => { instalar.prompt(); instalar = null; b.hidden = true; }; }
 };
 
@@ -659,7 +670,8 @@ function sinDatos(motivo) {
 /* ------------------------------------------------------------------ navegación */
 let instalar = null;
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); instalar = e; });
-const TABS = ["inicio", "mapa", "confianza", "perfil"];
+const TABS = ["inicio", "mapa", "asistente", "ordenes", "perfil"];
+const PESTANA = { estacion: "inicio", accion: "inicio", confianza: "perfil", reporte: "ordenes" };
 
 function render() {
   if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches && render.lista) {
@@ -670,12 +682,14 @@ function render() {
 function pintar() {
   limpiarMapas(); P.classList.remove("lleno");
   const [nombre, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  if (!sesionActiva()) { if (nombre !== "ingreso") { location.hash = "#/ingreso"; return; } PANT.ingreso(); return; }
+  if (nombre === "ingreso") { location.hash = rol ? "#/inicio" : "#/portada"; return; }
   if (!rol) { if (nombre !== "portada") { location.hash = "#/portada"; return; } }
   const n = PANT[nombre] ? nombre : "inicio";
   if (n === "portada") { $("#tabbar").hidden = true; parar(); P.scrollTop = 0; PANT.portada(); return; }
   if (!D) { cargando ? calculando() : sinDatos("Todavía no hay pronóstico"); return; }
   $("#tabbar").hidden = false;
-  const activa = n === "estacion" || n === "accion" ? "inicio" : n;
+  const activa = PESTANA[n] || n;
   document.querySelectorAll("[data-tab]").forEach(a => a.dataset.tab === activa ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   $("#indicador").style.transform = `translateX(${TABS.indexOf(activa) * 100}%)`;
   if (n !== "mapa") parar();
@@ -684,7 +698,10 @@ function pintar() {
 }
 addEventListener("hashchange", render);
 
-(async () => {
+/* Arranca cuando ya cargó operacion.js (ingreso, asistente, órdenes y reporte). */
+addEventListener("DOMContentLoaded", async () => {
+  if (CON_SERVIDOR && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!sesionActiva()) { cargando = false; render(); return; }   // primero, rostro o clave
   if (!rol) render();                 // la portada se ve mientras se calcula
   else calculando();
   if (!CON_SERVIDOR) { if (rol) sinDatos(""); }
@@ -699,5 +716,4 @@ addEventListener("hashchange", render);
     }
     clearInterval(reloj);
   }
-  if (CON_SERVIDOR && "serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
-})();
+});

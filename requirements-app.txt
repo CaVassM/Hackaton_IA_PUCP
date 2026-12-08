@@ -6,3 +6,4 @@ flask>=3.0
 scipy>=1.11
 requests>=2.31
 python-calamine>=0.2
+anthropic>=0.100     # opcional: asistente con Claude; sin clave la app usa el modo local
