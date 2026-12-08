@@ -1,4 +1,4 @@
-# ChecaYa! · el supervisor de campo que decide contigo la aplicación de la madrugada
+# ChecaYA · el supervisor de campo que decide contigo la aplicación de la madrugada
 
 **Hackathon IA PUCP 2026** (DSC PUCP × Grupo IA-PUCP)
 

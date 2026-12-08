@@ -1,5 +1,5 @@
 #!/bin/sh
-# ChecaYa! · Mac / Linux: sh iniciar.sh
+# ChecaYA · Mac / Linux: sh iniciar.sh
 cd "$(dirname "$0")"
 PY=$(command -v python3.12 || command -v python3.11 || command -v python3)
 [ -x .venv/bin/python ] || "$PY" -m venv .venv || exit 1

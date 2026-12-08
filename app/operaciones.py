@@ -1,5 +1,5 @@
 """
-ChecaYa! · operaciones del fundo alrededor del pronóstico: órdenes al equipo (con aprobación del profesional),
+ChecaYA · operaciones del fundo alrededor del pronóstico: órdenes al equipo (con aprobación del profesional),
 estimación de costos y resumen del día. Todo sale del pronóstico que arma motor.py con el modelo del equipo.
 
 La app propone; la decisión final la toma el Jefe de Fundo. Por eso cada orden nace como BORRADOR y solo pasa a

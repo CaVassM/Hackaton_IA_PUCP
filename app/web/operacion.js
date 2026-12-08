@@ -1,4 +1,4 @@
-/* ChecaYa! · ingreso, asistente, órdenes, reporte y ajustes del fundo.
+/* ChecaYA · ingreso, asistente, órdenes, reporte y ajustes del fundo.
    Se carga después de app.js y usa sus utilidades ($, esc, leer, guardar, api, D, rol, render…).
    Regla de producto: la app propone; la decisión final es del profesional. Las órdenes nacen en borrador. */
 "use strict";
@@ -24,7 +24,7 @@ async function rostroDisponible() {
 }
 async function activarRostro(token) {
   const cred = await navigator.credentials.create({ publicKey: {
-    challenge: azar(32), rp: { name: "ChecaYa!" },
+    challenge: azar(32), rp: { name: "ChecaYA" },
     user: { id: azar(16), name: "fundo@checaya", displayName: ROLES[rol || "jefe"].nombre },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
@@ -62,23 +62,23 @@ const CARA = `<svg viewBox="0 0 120 120" class="cara" aria-hidden="true"><path d
 PANT.ingreso = async () => {
   $("#tabbar").hidden = true;
   P.innerHTML = `<section class="ingreso">
-    <div class="ing-marca"><img src="icon.svg" alt=""><span>Checa<b>Ya!</b></span></div>
-    <p class="ing-lema">Checa hoy en la tarde, decide la madrugada.</p>
+    <img class="ing-logo" src="logo.svg" alt="ChecaYA">
+    <p class="ing-lema">Decide hoy la aplicación de mañana.</p>
     <button class="escaner" id="rostro" aria-label="Ingresar con rostro">${CARA}<span class="barrido"></span></button>
-    <p class="ing-estado" id="ingEstado" aria-live="polite">Ingresa con tu rostro o huella</p>
+    <p class="ing-estado" id="ingEstado" aria-live="polite">Rostro o huella</p>
     <div class="ing-acciones">
       <button class="btn alba" id="btnRostro">Ingresar con rostro</button>
       <button class="btn fantasma" id="btnClave">Usar clave</button>
       <form id="formClave" class="clave" hidden><label for="clave">Clave del fundo</label>
         <div class="fila-clave"><input id="clave" type="password" autocomplete="current-password" required placeholder="••••••••"><button class="btn alba" type="submit">Entrar</button></div></form>
-      <button class="btn demo" id="btnDemo">Entrar en modo demostración</button>
+      <button class="btn demo" id="btnDemo">Entrar en modo demostración →</button>
     </div>
-    <p class="ing-nota" id="ingNota">La demostración usa estaciones ficticias. Las del fundo solo con rostro o clave.</p>
+    <p class="ing-nota" id="ingNota">${ico('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>')}Estaciones del fundo protegidas</p>
   </section>`;
   const est = await estadoServidor(), puede = await rostroDisponible(), reg = leer("rostro", null);
   const st = $("#ingEstado"); if (!st) return;
   const escaner = $("#rostro");
-  if (!est.privado_disponible) $("#ingNota").textContent = "Este equipo solo tiene la demostración: aún no están cargadas las estaciones del fundo.";
+  if (!est.privado_disponible) $("#ingNota").lastChild.textContent = "Versión de demostración";
   const pedirClave = msg => { $("#formClave").hidden = false; $("#clave").focus(); if (msg) st.textContent = msg; };
   const conRostro = async () => {
     if (!puede || !reg) {                        // sin lector o primera vez: muestra la lectura y pide la clave
@@ -120,7 +120,6 @@ const costos = () => Object.fromEntries(COSTOS_CAMPOS.map(([k, , d]) => [k, leer
 const contactos = () => Object.assign({ sanidad: "", riego: "", rrhh: "" }, leer("contactos", {}));
 const soles = n => "S/ " + Math.round(n).toLocaleString("es-PE");
 /* WhatsApp a un número si el área lo tiene; si no, WhatsApp elige el contacto. */
-const waA = (texto, area) => { const n = (contactos()[area] || "").replace(/\D/g, ""); return `https://wa.me/${n}?text=${encodeURIComponent(texto)}`; };
 
 function perfilExtra() {
   const c = costos(), k = contactos(), s = sesion() || {};
@@ -195,12 +194,69 @@ async function apiJSON(ruta, cuerpo) {
   return j;
 }
 const quien = () => ROLES[rol || "jefe"].nombre;
+const ORD = {};                              // órdenes ya pintadas, por id (para la hoja de WhatsApp)
+const vibrar = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { /* nada */ } };
+
+/* ------------------------------------------------------------------ hoja de WhatsApp: a quién, vista previa y seguimiento */
+function cerrarHoja() { const h = $("#hojaWA"); if (h) { h.classList.add("sale"); setTimeout(() => h.remove(), 220); } }
+function hojaWA({ texto, area = "sanidad", orden = null, alEnviar = null, alTerminar = null }) {
+  $("#hojaWA") && $("#hojaWA").remove();
+  const el = document.createElement("div");
+  el.className = "hwa-fondo"; el.id = "hojaWA";
+  el.innerHTML = `<div class="hwa" role="dialog" aria-modal="true" aria-labelledby="hwTit"><div class="asa"></div>
+    <header class="hwa-cab"><span class="wa-ico">${ico(WA)}</span><div><h2 id="hwTit">Enviar por WhatsApp</h2>
+      <p>${orden ? "Orden para " + esc(orden.destino_nombre) : "Resumen de la madrugada"}</p></div>
+      <button class="icono" data-cerrar aria-label="Cerrar">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></header>
+    <div id="hwPaso1" class="hwa-cuerpo">
+      <div class="capas" role="group" aria-label="Para quién">${Object.entries(DESTINOS).map(([a, t]) => `<button type="button" data-area="${a}" aria-pressed="${a === area}">${t}</button>`).join("")}</div>
+      <label class="tel">${ico('<path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>')}
+        <input id="hwTel" type="tel" inputmode="tel" autocomplete="tel" placeholder="Número (51 987 654 321)" aria-label="Número de WhatsApp"></label>
+      <p class="tel-nota" id="hwNota"></p>
+      <div class="wa-chat"><div class="wa-burbuja">${burbuja(texto).replace(/\n/g, "<br>")}<span class="wa-hora">${new Date().toLocaleTimeString("es-PE", { hour: "numeric", minute: "2-digit" })} ✓✓</span></div></div>
+      <a class="btn wa-btn" id="hwAbrir" target="_blank" rel="noopener">${ico(WA)}Abrir WhatsApp y enviar</a></div>
+    <div id="hwPaso2" class="hwa-cuerpo listo" hidden>
+      <div class="sello">${ico('<path d="M5 12l5 5 9-10"/>')}</div>
+      <h3>${orden ? "Enviado. ¿Ya respondieron?" : "Listo en WhatsApp"}</h3>
+      <p class="nota">${orden ? "Cuando contesten <b>CONFIRMADO</b>, márcalo y queda registrado." : "El mensaje quedó escrito en el chat."}</p>
+      ${orden ? '<button class="btn alba" id="hwConf">Respondieron CONFIRMADO</button><button class="btn fantasma" data-cerrar>Aún no</button>' : '<button class="btn alba" data-cerrar>Listo</button>'}
+    </div></div>`;
+  $(".phone").append(el);
+  const tel = $("#hwTel"), abrir = $("#hwAbrir"), nota = $("#hwNota");
+  const pintar = () => {
+    const n = tel.value.replace(/\D/g, "");
+    abrir.href = `https://wa.me/${n.length >= 8 ? n : ""}?text=${encodeURIComponent(texto)}`;
+    nota.textContent = n.length >= 8 ? `Se abrirá el chat con +${n}` : "Sin número: WhatsApp te deja elegir el chat";
+  };
+  const elegir = a => { area = a; tel.value = contactos()[a] || ""; el.querySelectorAll("[data-area]").forEach(b => b.setAttribute("aria-pressed", b.dataset.area === a)); pintar(); };
+  el.querySelectorAll("[data-area]").forEach(b => b.onclick = () => elegir(b.dataset.area));
+  tel.oninput = pintar;
+  tel.onchange = () => { const k = contactos(); k[area] = tel.value.replace(/[^\d]/g, ""); guardar("contactos", k); };
+  const cerrar = () => { cerrarHoja(); alTerminar && alTerminar(); };
+  el.addEventListener("click", ev => { if (ev.target === el || ev.target.closest("[data-cerrar]")) cerrar(); });
+  el.addEventListener("keydown", ev => { if (ev.key === "Escape") cerrar(); });
+  abrir.addEventListener("click", async () => {
+    tel.onchange();
+    try { if (alEnviar) await alEnviar(); } catch (e) { toast(e.message); }
+    vibrar(20);
+    setTimeout(() => { $("#hwPaso1").hidden = true; $("#hwPaso2").hidden = false; }, 350);
+  });
+  const conf = $("#hwConf");
+  if (conf) conf.onclick = async () => {
+    try { if (orden) { const o = ORD[orden.id] || orden; if (o.estado !== "enviada") await moverOrden(o.id, "enviada").catch(() => {}); await moverOrden(o.id, "confirmada"); }
+      vibrar([20, 40, 20]); toast("Confirmado y registrado ✓"); }
+    catch (e) { toast(e.message); }
+    cerrar();
+  };
+  elegir(area);
+  requestAnimationFrame(() => el.classList.add("abierta"));
+  setTimeout(() => abrir.focus({ preventScroll: true }), 300);
+}
 async function crearOrden(destino, instruccion, estacion, origen) {
   return apiJSON("ordenes", { destino, instruccion, estacion: estacion || null, origen: origen || "app", quien: quien() });
 }
 const moverOrden = (id, estado) => apiJSON("ordenes/" + id, { estado, quien: quien() });
 function textoOrden(o) {
-  return [`*ChecaYa! · Orden para ${o.destino_nombre}*`, `Madrugada del ${fecha(o.dia, true)}${o.estacion ? " · " + o.estacion : ""}`, "",
+  return [`*ChecaYA · Orden para ${o.destino_nombre}*`, `Madrugada del ${fecha(o.dia, true)}${o.estacion ? " · " + o.estacion : ""}`, "",
     o.instruccion, "", `Aprobada por: ${quien()}`, "Responder *CONFIRMADO* al recibir."].join("\n");
 }
 function tarjetaOrden(o, compacta) {
@@ -210,16 +266,22 @@ function tarjetaOrden(o, compacta) {
     confirmada: [["cerrada", "Cerrar", "alba"]] }[o.estado] || [];
   const ult = o.historial[o.historial.length - 1], min = Math.round((Date.now() - new Date(ult.cuando)) / 60000);
   const espera = o.estado === "enviada" && min >= 30 ? `<p class="nota alerta">Sin confirmar hace ${min < 120 ? min + " min" : Math.round(min / 60) + " h"}: recuérdales o reasigna.</p>` : "";
+  ORD[o.id] = o;
+  const etapas = ["borrador", "aprobada", "enviada", "confirmada", "cerrada"], k = etapas.indexOf(o.estado);
+  const area = { sanidad: "🧪", riego: "💧", rrhh: "👷" }[o.destino] || "📋";
   return `<article class="orden e-${o.estado}" data-orden="${o.id}">
-    <header><b>${esc(o.destino_nombre)}</b><span class="chip-est ${o.estado}">${EST_ORDEN[o.estado]}</span></header>
-    ${o.estacion ? `<p class="nota">${esc(o.estacion)}</p>` : ""}<p class="instr">${esc(o.instruccion)}</p>
-    ${compacta ? "" : `<ol class="linea-tiempo">${o.historial.map(h => `<li><span>${h.nota === "editada" ? "Editada" : EST_ORDEN[h.estado]}</span> ${esc(h.quien)} · ${hora(h.cuando)}</li>`).join("")}</ol>`}
+    <header><span class="o-ico" aria-hidden="true">${area}</span><div class="o-tit"><b>${esc(o.destino_nombre)}</b>${o.estacion ? `<small>${esc(o.estacion)}</small>` : "<small>Todo el fundo</small>"}</div>
+      <span class="chip-est ${o.estado}">${EST_ORDEN[o.estado]}</span></header>
+    ${o.estado === "descartada" ? "" : `<ol class="etapas" aria-label="Avance: ${EST_ORDEN[o.estado]}">${["Aprobada", "Enviada", "Confirmada", "Cerrada"].map((t, i) => `<li class="${i + 1 <= k ? "hecho" : ""} ${i + 1 === k + 1 ? "sigue" : ""}"><i></i><span>${t}</span></li>`).join("")}</ol>`}
+    <p class="instr">${esc(o.instruccion)}</p>
+    ${compacta ? "" : `<details class="historial"><summary>Historial · ${o.historial.length}</summary><ol class="linea-tiempo">${o.historial.map(h => `<li><span>${h.nota === "editada" ? "Editada" : EST_ORDEN[h.estado]}</span> ${esc(h.quien)} · ${hora(h.cuando)}</li>`).join("")}</ol></details>`}
     ${espera}${pasos.length ? `<div class="pasos">${pasos.map(([a, t, c]) => a === "enviar"
-      ? `<a class="btn wa mini" data-enviar="${o.id}" href="${waA(textoOrden(o), o.destino)}" target="_blank" rel="noopener">${ico(WA)}${t}</a>`
-      : a === "recordar" ? `<a class="btn fantasma mini" href="${waA("*Recordatorio*\n" + textoOrden(o), o.destino)}" target="_blank" rel="noopener">${ico(WA)}${t}</a>`
-      : a === "editar" ? `<button class="btn fantasma mini" data-editar="${o.id}">${t}</button>`
+      ? `<button class="btn wa mini" data-enviar="${o.id}">${ico(WA)}Enviar</button>`
+      : a === "recordar" ? `<button class="btn fantasma mini" data-recordar="${o.id}">${ico(WA)}${t}</button>`
+      : a === "editar" ? `<button class="btn fantasma mini" data-editar="${o.id}" aria-label="Editar">${ico('<path d="M4 20h4L19 9l-4-4L4 16z"/>')}</button>`
+      : a === "descartada" ? `<button class="btn fantasma mini" data-mover="${o.id}" data-a="descartada" aria-label="Descartar">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>`
       : `<button class="btn ${c} mini" data-mover="${o.id}" data-a="${a}">${t}</button>`).join("")}</div>` : ""}
-    ${o.origen === "asistente" && o.estado === "borrador" ? '<p class="nota ia">Propuesta del asistente: revisa antes de aprobar.</p>' : ""}
+    ${o.origen === "asistente" && o.estado === "borrador" ? '<p class="nota ia">✨ Propuesta del asistente</p>' : ""}
   </article>`;
 }
 function eventosOrdenes(raiz, alCambiar) {
@@ -227,8 +289,11 @@ function eventosOrdenes(raiz, alCambiar) {
     b.disabled = true;
     try { await moverOrden(b.dataset.mover, b.dataset.a); toast("Orden: " + EST_ORDEN[b.dataset.a].toLowerCase()); alCambiar(); }
     catch (e) { toast(e.message); b.disabled = false; } });
-  raiz.querySelectorAll("[data-enviar]").forEach(a => a.addEventListener("click", async () => {
-    try { await moverOrden(a.dataset.enviar, "enviada"); setTimeout(alCambiar, 300); } catch (e) { toast(e.message); } }));
+  raiz.querySelectorAll(".orden .instr").forEach(t => t.onclick = () => t.classList.toggle("abierta"));
+  raiz.querySelectorAll("[data-enviar]").forEach(b => b.onclick = () => { const o = ORD[b.dataset.enviar];
+    hojaWA({ texto: textoOrden(o), area: o.destino, orden: o, alEnviar: () => moverOrden(o.id, "enviada"), alTerminar: alCambiar }); });
+  raiz.querySelectorAll("[data-recordar]").forEach(b => b.onclick = () => { const o = ORD[b.dataset.recordar];
+    hojaWA({ texto: "*Recordatorio*\n" + textoOrden(o), area: o.destino, orden: o, alTerminar: alCambiar }); });
   raiz.querySelectorAll("[data-editar]").forEach(b => b.onclick = () => {
     const art = b.closest(".orden"), p = art.querySelector(".instr");
     p.outerHTML = `<div class="editor"><textarea rows="4" maxlength="400" aria-label="Instrucción">${esc(p.textContent)}</textarea>
@@ -249,7 +314,7 @@ function sugerenciaOrden(destino) {
     rrhh: `Prever cuadrilla extra para cerrar la aplicación antes de las 11:00 en ${nombres}.` }[destino];
 }
 PANT.ordenes = async () => {
-  P.innerHTML = cielo("alba", `<h1>Órdenes</h1><p class="sub">ChecaYa! prepara; tú apruebas y envías. Nada sale sin tu visto bueno.</p>`) +
+  P.innerHTML = cielo("alba", `<h1>Órdenes</h1><p class="sub">Tú apruebas. ChecaYA envía y hace el seguimiento.</p>`) +
     `<div class="cuerpo"><div id="contador" class="contador"></div>
       <button class="btn alba" id="nueva">+ Nueva orden</button>
       <form id="formOrden" class="bloque form-orden" hidden>
@@ -272,7 +337,7 @@ PANT.ordenes = async () => {
     const activas = ordenes.filter(o => !["cerrada", "descartada"].includes(o.estado)), cerradas = ordenes.filter(o => ["cerrada", "descartada"].includes(o.estado));
     lista.innerHTML = ordenes.length ? activas.map(o => tarjetaOrden(o)).join("") +
       (cerradas.length ? `<details class="cerradas"><summary>${cerradas.length} cerradas o descartadas</summary>${cerradas.map(o => tarjetaOrden(o, true)).join("")}</details>` : "")
-      : `<div class="vacio"><p><b>Sin órdenes para esta madrugada.</b></p><p class="nota">Créalas aquí, desde una estación o pídeselas al asistente: «avisa a Sanidad».</p></div>`;
+      : `<div class="vacio"><span aria-hidden="true">📋</span><p><b>Sin órdenes todavía</b></p><p class="nota">Pídele al asistente «avisa a Sanidad».</p><a class="btn alba mini" href="#/asistente">Abrir el asistente</a></div>`;
     eventosOrdenes(lista, cargarLista);
   };
   $("#nueva").onclick = () => { const f = $("#formOrden"); f.hidden = !f.hidden; };
@@ -291,7 +356,7 @@ PANT.reporte = async () => {
   P.innerHTML = `<div class="barra-rep no-imprimir"><a class="volver" href="#/ordenes">‹ Volver</a>
       <button class="btn alba mini" id="imprimir">Imprimir o guardar PDF</button></div>
     <article class="reporte" id="rep"><header><img src="icon.svg" alt=""><div><h1>Reporte de madrugada</h1>
-      <p>ChecaYa! · ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.</p></div></header>
+      <p>ChecaYA · ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.</p></div></header>
       <p class="rep-meta">Calculado el ${hora(D.generado)} con el GFS y nuestro modelo ${esc(D.modelo)} (celdas de 3 km). ${D.modo === "demo" ? "Estaciones de demostración." : "Estaciones del fundo."}</p>
       <section><h2>${esc(titulo)}</h2>${detalle ? `<p>${esc(detalle[0].toUpperCase() + detalle.slice(1))}.</p>` : ""}
         <table><tr><th>Estación</th><th>Estado</th><th>Mejor ventana</th><th>Lluvia</th><th>Humedad</th><th>Viento</th><th>Confianza</th></tr>
@@ -306,11 +371,12 @@ PANT.reporte = async () => {
         <p>☐ Aplicar según plan &nbsp; ☐ Ajustar horario &nbsp; ☐ Reprogramar</p>
         <div class="lineas"><span>Nombre y firma del Jefe de Fundo</span><span>Hora</span></div></section>
       <footer>Humedad, temperatura y viento: modelo de downscaling del equipo (21 U-Net + ridge, los mismos pesos de Kaggle). Lluvia: GFS en cada estación.
-        Umbrales: testimonio de un supervisor de campo, por validar. ChecaYa! sugiere; decide el profesional.</footer></article>
-    <div class="acciones no-imprimir cuerpo"><a class="btn wa" href="${waA(resumenDia(), "sanidad")}" target="_blank" rel="noopener">${ico(WA)}Enviar el resumen por WhatsApp</a>
+        Umbrales: testimonio de un supervisor de campo, por validar. ChecaYA sugiere; decide el profesional.</footer></article>
+    <div class="acciones no-imprimir cuerpo"><button class="btn wa" id="repWa">${ico(WA)}Enviar el resumen por WhatsApp</button>
       <button class="btn borde" id="repCsv">Descargar datos para Power BI o Excel</button></div>`;
   $("#imprimir").onclick = () => print();
   $("#repCsv").onclick = descargarCSV;
+  $("#repWa").onclick = () => hojaWA({ texto: resumenDia(), area: "sanidad" });
   try {
     const c = await apiJSON("costos", { costos: costos() });
     $("#repCostos").innerHTML = `<h2>Costos estimados</h2><div class="duelo"><div><span class="nota">Reprogramar (cuadrilla extra)</span><b>${soles(c.total_reprogramar_soles)}</b></div>
@@ -325,7 +391,7 @@ PANT.reporte = async () => {
 };
 
 /* ------------------------------------------------------------------ asistente */
-const SUGERENCIAS = ["¿Se aplica mañana?", "¿Cuánto cuesta reprogramar?", "Avisa a Sanidad", "Genera el reporte del día"];
+const SUGERENCIAS = [["🌙", "¿Se aplica mañana?"], ["💸", "¿Cuánto cuesta reprogramar?"], ["📲", "Avisa a Sanidad"], ["📄", "Genera el reporte del día"]];
 const historial = () => { try { return JSON.parse(sessionStorage.getItem("chat") || "[]"); } catch (e) { return []; } };
 const guardarHist = h => { try { sessionStorage.setItem("chat", JSON.stringify(h.slice(-40))); } catch (e) { /* nada */ } };
 const md = t => esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
@@ -336,6 +402,7 @@ function tarjeta(t) {
     <a class="t-acc" href="#/inicio">Ver Mañana</a></div>`;
   if (t.tipo === "estacion") return `<div class="tarjeta"><div class="t-cab">${punto(t.estado)}${esc(t.nombre)} · ${TXT[t.estado]}</div>
     <div class="t-cifras"><span><b>${t.humedad} %</b>humedad</span><span><b>${t.lluvia} mm</b>lluvia</span><span><b>${t.viento}</b>km/h</span><span><b>${t.tmin} °C</b>mín.</span></div>
+    ${t.barra ? `<div class="t-tira" aria-label="Hora por hora">${t.barra.filter(b => b.h <= 9).map(b => `<span class="e-${b.e}"><i></i>${b.h}</span>`).join("")}</div>` : ""}
     <p class="nota">${t.ventana ? "Mejor ventana: " + esc(t.ventana) : "Sin ventana buena antes de las 9"}</p><a class="t-acc" href="#/estacion/${esc(t.id)}">Abrir estación</a></div>`;
   if (t.tipo === "costos") return `<div class="tarjeta"><div class="t-cab">Costos estimados</div>
     <div class="duelo"><div><span class="nota">Reprogramar</span><b>${soles(t.total_reprogramar_soles)}</b></div><div><span class="nota">Insumo en riesgo</span><b>${soles(t.total_insumo_en_riesgo_soles)}</b></div></div>
@@ -343,6 +410,18 @@ function tarjeta(t) {
   if (t.tipo === "orden") return `<div class="tarjeta t-orden">${tarjetaOrden(t.orden, true)}</div>`;
   if (t.tipo === "ordenes") return `<div class="tarjeta"><div class="t-cab">Órdenes del día</div><ul class="t-lista">${t.ordenes.map(o =>
     `<li><span class="chip-est ${o.estado}">${EST_ORDEN[o.estado]}</span><b>${esc(o.destino_nombre)}</b></li>`).join("") || "<li>Sin órdenes</li>"}</ul><a class="t-acc" href="#/ordenes">Ir a Órdenes</a></div>`;
+  if (t.tipo === "barras") { const max = Math.max(1, ...t.filas.map(f => Math.abs(+f.valor)));
+    return `<div class="tarjeta"><div class="t-cab">${esc(t.titulo)}</div><ul class="t-barras">${t.filas.map(f =>
+      `<li><span>${esc(f.nombre)}</span><i class="b-${f.estado}" style="--w:${Math.max(6, Math.round(Math.abs(+f.valor) / max * 100))}%"></i><b>${f.valor} ${esc(t.unidad)}</b></li>`).join("")}</ul></div>`; }
+  if (t.tipo === "whatsapp") return `<div class="tarjeta t-wa"><div class="t-cab">${ico(WA)}Resumen listo para WhatsApp</div>
+    <div class="wa-burbuja mini">${burbuja(resumenDia()).replace(/\n/g, "<br>")}</div>
+    <button class="btn wa mini" data-wa-resumen="${esc(t.area || "sanidad")}">${ico(WA)}Elegir a quién y enviar</button></div>`;
+  if (t.tipo === "confianza") return `<div class="tarjeta"><div class="t-cab">¿Cuánto confiar?</div>
+    <div class="duelo"><div><span class="nota">ChecaYA</span><b>${t.aciertos}%</b><small>aciertos · error ${t.error_t} °C</small></div>
+      <div class="gris"><span class="nota">GFS solo</span><b>${t.aciertos_gfs}%</b><small>aciertos · error ${t.error_t_gfs} °C</small></div></div>
+    <ul class="t-lista">${t.estaciones.map(e => `<li><b>${esc(e.nombre)}</b><span>Confianza ${esc(e.nivel)}</span></li>`).join("")}</ul></div>`;
+  if (t.tipo === "enlace") return `<a class="tarjeta t-enlace" href="${esc(t.href)}"><span>${ico('<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>')}</span>
+    <div><b>${esc(t.titulo)}</b><small>${esc(t.detalle)}</small></div><em>›</em></a>`;
   if (t.tipo === "reporte") return `<div class="tarjeta"><div class="t-cab">Reporte del día listo</div><p class="nota">Semáforo, costos, órdenes y tu firma.</p><a class="t-acc" href="#/reporte">Ver reporte</a></div>`;
   return "";
 }
@@ -353,24 +432,27 @@ PANT.asistente = async () => {
   if (location.hash !== "#/asistente") return;
   const nombre = ROLES[rol || "jefe"].nombre.split(" ")[0];
   P.innerHTML = `<section class="asis ${h.length ? "" : "vacio-chat"}">
-    <header class="asis-cab"><span class="asis-titulo"><img src="icon.svg" alt="">ChecaYa! <small>${est.ia === "claude" ? "con Claude" : "modo local"}</small></span>
+    <header class="asis-cab"><span class="asis-titulo"><img src="icon.svg" alt="">ChecaYA <small>${est.ia === "claude" ? "con Claude" : "modo local"}</small></span>
       <button class="icono" id="nuevoChat" aria-label="Nueva conversación" title="Nueva conversación">${ico('<path d="M12 5v14M5 12h14"/>')}</button></header>
     <div class="asis-msgs" id="msgs" aria-live="polite">
       <div class="asis-hola"><img src="icon.svg" alt=""><h1>¿Qué decidimos hoy, ${esc(nombre)}?</h1>
-        <p>Pronóstico a 3 km, costos, órdenes y reporte. Tú tienes la última palabra.</p></div>
-      ${h.map(m => burbujaChat(m)).join("")}</div>
+        <p>Pregunta, estima o manda órdenes.</p></div>
+      ${h.map((m, i) => burbujaChat(i === h.length - 1 ? m : { ...m, sugerencias: [] })).join("")}</div>
     <form class="asis-entrada" id="formChat">
       <div class="caja"><textarea id="txtChat" rows="1" placeholder="Pregunta o pide una acción…" aria-label="Mensaje para el asistente"></textarea>
         <div class="caja-pie"><button class="enviar" type="submit" aria-label="Enviar">${ico('<path d="M12 19V5M6 11l6-6 6 6"/>')}</button></div></div>
-      <div class="chips">${SUGERENCIAS.map(s => `<button type="button" class="chip" data-sug="${esc(s)}">${esc(s)}</button>`).join("")}</div>
-      <p class="asis-nota">Las órdenes quedan en borrador hasta que las apruebes.</p></form></section>`;
+      <div class="chips inicio-chips">${SUGERENCIAS.map(([i, s]) => `<button type="button" class="chip" data-sug="${esc(s)}"><span aria-hidden="true">${i}</span>${esc(s)}</button>`).join("")}</div>
+      <p class="asis-nota">Nada sale sin tu aprobación.</p></form></section>`;
   const msgs = $("#msgs"), txt = $("#txtChat");
   msgs.scrollTop = msgs.scrollHeight;
   const ajustar = () => { txt.style.height = "auto"; txt.style.height = Math.min(120, txt.scrollHeight) + "px"; };
   txt.oninput = ajustar;
   txt.onkeydown = ev => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("#formChat").requestSubmit(); } };
   $("#nuevoChat").onclick = () => { guardarHist([]); render(); };
-  P.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => { txt.value = b.dataset.sug; $("#formChat").requestSubmit(); });
+  $(".asis").addEventListener("click", ev => {
+    const s = ev.target.closest("[data-sug]"); if (s) { txt.value = s.dataset.sug; $("#formChat").requestSubmit(); return; }
+    const w = ev.target.closest("[data-wa-resumen]"); if (w) hojaWA({ texto: resumenDia(), area: w.dataset.waResumen });
+  });
   eventosOrdenes(msgs, () => toast("Revisa la orden en Órdenes"));
   $("#formChat").onsubmit = async ev => {
     ev.preventDefault();
@@ -382,7 +464,8 @@ PANT.asistente = async () => {
     msgs.scrollTop = msgs.scrollHeight;
     try {
       const r = await apiJSON("agente", { mensaje: m, historial: hist.slice(0, -1).map(x => ({ rol: x.rol, texto: x.texto })), costos: costos(), rol: rol || "jefe" });
-      const nuevo = { rol: "ia", texto: r.texto, tarjetas: r.tarjetas, motor: r.motor, aviso: r.aviso };
+      const nuevo = { rol: "ia", texto: r.texto, tarjetas: r.tarjetas, motor: r.motor, aviso: r.aviso, sugerencias: r.sugerencias || [] };
+      msgs.querySelectorAll(".sigue-chips").forEach(x => x.remove());
       const h2 = historial(); h2.push(nuevo); guardarHist(h2);
       $("#pensando").outerHTML = burbujaChat(nuevo);
       escribir(msgs.lastElementChild);
@@ -399,7 +482,8 @@ function burbujaChat(m) {
   if (m.rol === "user") return `<div class="msg tu"><p>${esc(m.texto)}</p></div>`;
   return `<div class="msg ia"><p>${md(m.texto)}</p>${(m.tarjetas || []).map(tarjeta).join("")}
     ${m.aviso ? `<p class="nota">${esc(m.aviso)}</p>` : ""}<div class="msg-acc"><button class="icono" data-copiar="${esc(m.texto)}" onclick="copiar(this.dataset.copiar)" aria-label="Copiar">${ico('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}</button>
-    <span class="motor">${m.motor === "claude" ? "Claude" : "Local"}</span></div></div>`;
+    <span class="motor">${m.motor === "claude" ? "Claude" : "Local"}</span></div>
+    ${m.sugerencias && m.sugerencias.length ? `<div class="sigue-chips">${m.sugerencias.map(x => `<button type="button" class="chip" data-sug="${esc(x)}">${esc(x)}</button>`).join("")}</div>` : ""}</div>`;
 }
 
 /* La respuesta aparece palabra por palabra y luego sus tarjetas (sin animación si el sistema la reduce). */
@@ -416,7 +500,7 @@ function escribir(el) {
       const sp = document.createElement("span"); sp.className = "pal"; sp.style.animationDelay = (i++ * 28) + "ms"; sp.textContent = t; f.append(sp); });
     n.replaceWith(f);
   });
-  el.querySelectorAll(".tarjeta, .msg-acc").forEach((t, k) => { t.classList.add("tarde"); t.style.animationDelay = (i * 28 + 120 + k * 90) + "ms"; });
+  el.querySelectorAll(".tarjeta, .msg-acc, .sigue-chips").forEach((t, k) => { t.classList.add("tarde"); t.style.animationDelay = (i * 28 + 120 + k * 90) + "ms"; });
 }
 
 /* ------------------------------------------------------------------ aviso del día (Mañana): así llega un aviso */
@@ -440,10 +524,10 @@ function avisoPropuesto() {
 function avisoHTML() {
   const a = avisoPropuesto(); if (!a) return "";
   return `<section class="aviso-dia" id="avisoDia" aria-labelledby="avisoTit"><div class="aviso-cab"><h2 id="avisoTit">Así llega el aviso</h2><span>Por aprobar</span></div>
-    <div class="aviso-hoja"><p class="aviso-tit">ChecaYa! · ${esc(a.titulo)}</p>
-      <dl>${[["Dónde", a.donde], ["Cuándo", a.cuando], ["Riesgo", a.riesgo], ["Tarea", a.tarea], ["A cargo", a.acargo]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
+    <div class="aviso-hoja"><p class="aviso-tit">ChecaYA · ${esc(a.titulo)}</p>
+      <dl>${[["📍", "Dónde", a.donde], ["🕒", "Cuándo", a.cuando], ["⚠️", "Riesgo", a.riesgo], ["✅", "Tarea", a.tarea]].map(([i, k, v]) => `<dt><span aria-hidden="true">${i}</span>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
     <div id="avisoAcc" class="aviso-acc"></div>
-    <p class="aviso-pie">Nada llega a la cuadrilla sin tu visto bueno.</p></section>`;
+    </section>`;
 }
 async function avisoEventos() {
   const caja = $("#avisoAcc"); if (!caja) return;
@@ -470,14 +554,14 @@ async function avisoEventos() {
   $("#avisoDia .aviso-cab span").textContent = EST_ORDEN[o.estado];
   $("#avisoDia").dataset.estado = o.estado;
   if (o.estado === "aprobada" || o.estado === "borrador") {
-    pintar(`<a class="btn wa" id="avEnviar" href="${waA(textoOrden(o), "sanidad")}" target="_blank" rel="noopener">${ico(WA)}Enviar a Sanidad por WhatsApp</a>
-      <a class="btn fantasma" href="#/ordenes">Ver en Órdenes</a>`);
-    $("#avEnviar").addEventListener("click", async () => { try { if (o.estado === "borrador") await moverOrden(o.id, "aprobada");
-      await moverOrden(o.id, "enviada"); setTimeout(avisoEventos, 400); } catch (e) { toast(e.message); } });
+    pintar(`<button class="btn wa" id="avEnviar">${ico(WA)}Enviar a Sanidad</button><a class="btn fantasma" href="#/ordenes">Ver orden</a>`);
+    $("#avEnviar").onclick = () => hojaWA({ texto: textoOrden(o), area: "sanidad", orden: o, alTerminar: avisoEventos,
+      alEnviar: async () => { if (o.estado === "borrador") await moverOrden(o.id, "aprobada"); await moverOrden(o.id, "enviada"); o.estado = "enviada"; } });
   } else if (o.estado === "enviada") {
     pintar(`<p class="burbuja-espera">Enviado a Sanidad · esperando que respondan <b>CONFIRMADO</b></p>
       <button class="btn alba" id="avConf">Marcar como confirmado</button>
-      <a class="btn fantasma" href="${waA("*Recordatorio*\n" + textoOrden(o), "sanidad")}" target="_blank" rel="noopener">Recordar</a>`);
+      <button class="btn fantasma" id="avRec">${ico(WA)}Recordar</button>`);
+    $("#avRec").onclick = () => hojaWA({ texto: "*Recordatorio*\n" + textoOrden(o), area: "sanidad", orden: o, alTerminar: avisoEventos });
     $("#avConf").onclick = async () => { try { await moverOrden(o.id, "confirmada"); avisoEventos(); } catch (e) { toast(e.message); } };
   } else {
     pintar(`<p class="burbuja-ok"><small>Sanidad</small>Confirmado, vamos al lote ✓</p>

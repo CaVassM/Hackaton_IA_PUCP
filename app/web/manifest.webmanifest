@@ -1,6 +1,6 @@
 {
-  "name": "ChecaYa!",
-  "short_name": "ChecaYa!",
+  "name": "ChecaYA",
+  "short_name": "ChecaYA",
   "description": "Asistente de campo: semáforo de lluvia y humedad a 3 km para decidir en la tarde la aplicación de la madrugada.",
   "lang": "es-PE",
   "start_url": "/app/",

@@ -1,5 +1,5 @@
 """
-ChecaYa! · servidor local. Sirve la app móvil, calcula el pronóstico con el modelo del equipo y atiende al
+ChecaYA · servidor local. Sirve la app móvil, calcula el pronóstico con el modelo del equipo y atiende al
 asistente, las órdenes y los reportes.
 
     python app/servidor.py            # abre http://localhost:8000
@@ -268,7 +268,7 @@ _leer_cache()
 if __name__ == "__main__":
     puerto = int(os.environ.get("PORT", "8000"))
     url = f"http://localhost:{puerto}"
-    print(f"ChecaYa! en {url}  (Ctrl+C para salir)")
+    print(f"ChecaYA en {url}  (Ctrl+C para salir)")
     print("Asistente: " + ("Claude (" + agente.MODELO_IA + ")" if agente.hay_claude() else "modo local (sin clave de Claude)"))
     hay_reales = privado.estaciones_privadas() is not None and os.environ.get("AGRO_TOKEN")
     print("Estaciones reales disponibles con clave." if hay_reales else "Modo demostración (estaciones ficticias).")

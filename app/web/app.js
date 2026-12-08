@@ -1,4 +1,4 @@
-/* ChecaYa! · app móvil (una sola página, sin librerías).
+/* ChecaYA · app móvil (una sola página, sin librerías).
    Datos: ../api/pronostico y ../api/validacion del servidor (app/servidor.py). */
 "use strict";
 const $ = s => document.querySelector(s);
@@ -111,14 +111,14 @@ function avisoDe(j) {
 /* ------------------------------------------------------------------ textos para compartir */
 function resumen(e) {
   const v = e.variables, R = ROLES[rol || "jefe"], w = mejorVentana(e.barra);
-  return [`*ChecaYa!* · ${cuando()} ${fecha(D.dia)}`,
+  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}`,
     `${e.nombre}: *${TXT[e.estado].toUpperCase()}*${w ? ` · mejor ventana ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ""}`,
     `Lluvia ${v.lluvia.valor} mm · Humedad: ${v.humedad.detalle.toLowerCase()} · Viento máx. ${v.viento.valor} km/h · DPV ${v.dpv.valor} hPa`,
     `Acciones (${R.nombre}):`, ...tareasDe(rol || "jefe", e).map(a => `• ${a[0]}: ${a[1]}`),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 function resumenDia() {
-  return [`*ChecaYa!* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
+  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
     ...D.estaciones.map(e => { const w = mejorVentana(e.barra);
       return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? `, ${e.estado === "cri" ? "única ventana posible" : "mejor ventana"} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ", sin ventana buena"}`; }),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
@@ -126,7 +126,6 @@ function resumenDia() {
 async function copiar(t) {
   try { await navigator.clipboard.writeText(t); toast("Resumen copiado"); } catch (e) { prompt("Copia el resumen:", t); }
 }
-const wa = t => `https://wa.me/?text=${encodeURIComponent(t)}`;
 
 /* ------------------------------------------------------------------ cielo y cordillera */
 const CORDILLERA = `<svg class="cordillera" viewBox="0 0 390 120" preserveAspectRatio="none" aria-hidden="true">
@@ -221,14 +220,14 @@ PANT.portada = () => {
       <svg viewBox="0 0 390 170" preserveAspectRatio="none"><path d="M0 170V96l40-22 34 14 46-60 28 24 22-12 36 40 34-30 24 10 48-56 32 36 26-16 36 40 30-18 34 30v94z" fill="#3A2366"/>
       <path d="M120 28l18 22-11-3-7 8-8-11zM272 26l18 22-11-3-7 8-8-11z" fill="#F7F6F1"/>
       <path d="M0 170v-36l46-16 36 10 52-26 44 20 40-12 48 22 42-16 52 14 30-8v48z" fill="#33205A"/></svg>
-      <div class="marca"><img src="icon.svg" alt="">ChecaYa!</div>
+      <img class="marca-logo" src="logo-claro.svg" alt="ChecaYA">
       <span class="pie-foto">Cordillera Blanca y el Callejón de Huaylas. ${ATRIB}</span></div>
     <div class="texto">
       <h1>¿Se aplica mañana de madrugada?</h1>
-      <p>Te lo decimos hoy en la tarde, estación por estación, con un pronóstico a 3 km del Callejón de Huaylas.</p>
+      <p>Hoy en la tarde, estación por estación, a 3 km.</p>
       <div class="roles" role="radiogroup" aria-label="¿Quién eres?">${Object.entries(ROLES).map(([k, v]) =>
         `<button class="rol" role="radio" aria-checked="${k === r}" data-rol="${k}"><span class="marca-rol"></span><span><b>${v.nombre}</b><small>${v.detalle}</small></span></button>`).join("")}</div>
-      <button class="btn alba" id="seguir">Ver el pronóstico</button>
+      <button class="btn alba" id="seguir">Ver el pronóstico →</button>
     </div></section>`;
   fondoSatelital($("#satPortada"), VALLE, 9.75);
   P.querySelectorAll("[data-rol]").forEach(b => b.onclick = () => P.querySelectorAll("[data-rol]").forEach(x => x.setAttribute("aria-checked", x === b)));
@@ -257,19 +256,21 @@ function titular(n, total) {
 PANT.inicio = () => {
   const n = D.conteo, total = D.estaciones.length, llueve = D.estaciones.some(e => e.variables.lluvia.estado !== "ok");
   const [respuesta, detalle] = titular(n, total);
-  const zonas = D.zonas.length ? `<ul>${D.zonas.map(z => `<li><i class="punto ${z.nivel}"></i>${z.nivel === "cri" ? "Humedad muy alta" : "Humedad alta"} en ${z.km2} km², entre ${z.alt_min.toLocaleString("es-PE")} y ${z.alt_max.toLocaleString("es-PE")} m, a ${z.dist_km} km de ${esc(z.cerca_de)}.</li>`).join("")}</ul>`
-    : `<p class="nota">No hay zonas con humedad alta sostenida cerca del fundo.</p>`;
+  const zonas = D.zonas.length ? `<ul>${D.zonas.map(z => `<li><i class="punto ${z.nivel}"></i><span><b>${z.km2} km²</b> · ${z.alt_min.toLocaleString("es-PE")}–${z.alt_max.toLocaleString("es-PE")} m<small>a ${z.dist_km} km de ${esc(z.cerca_de)}</small></span></li>`).join("")}</ul>`
+    : `<p class="nota">Sin zonas húmedas cerca del fundo.</p>`;
+  const pildoras = [["ok", "bien"], ["mod", "con cuidado"], ["cri", "reprogramar"]].filter(([k]) => n[k]).map(([k, t]) => `<span class="pild ${k}"><b>${n[k]}</b>${t}</span>`).join("");
+  const RAP = [["#/asistente", "Preguntar", '<path d="M12 3l1.8 4.7L18 9.5l-4.2 1.8L12 16l-1.8-4.7L6 9.5l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'],
+    ["wa", "WhatsApp", WA], ["#/reporte", "Reporte", '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'], ["#/mapa", "Mapa 3 km", '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>']];
   P.innerHTML = `<header class="portada-fundo ${n.cri ? "tormenta" : ""}"><div class="sat" id="satFundo"></div><div class="velo"></div>
       <div class="pines" id="pines"></div>
-      <div class="texto-fundo"><h1>${respuesta}</h1><p>${cuando()}, ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.${detalle ? ` ${detalle[0].toUpperCase() + detalle.slice(1)}.` : ""}</p></div></header>` + `
+      <div class="texto-fundo"><span class="hoy">${cuando()} · ${esc(fecha(D.dia))} · 3–9 a. m.</span><h1>${respuesta}</h1><div class="pildoras">${pildoras}</div></div></header>` + `
     <div class="cuerpo">
+      <nav class="rapidas" aria-label="Acciones rápidas">${RAP.map(([h, t, i]) => h === "wa"
+        ? `<button id="rapWa" class="rap wa">${ico(i)}<span>${t}</span></button>` : `<a class="rap" href="${h}">${ico(i)}<span>${t}</span></a>`).join("")}</nav>
       ${avisoHTML()}
       <section class="bloque"><h2>Hora por hora</h2>${franja(D.estaciones)}</section>
-      <section class="bloque"><h2>Zonas con humedad alta</h2>
-        <div class="zonas"><canvas class="mapa mini" id="mini" role="img" aria-label="Mapa de riesgo por humedad"></canvas>${zonas}</div>
-        <p style="margin-top:10px"><a class="enlace" href="#/mapa">Ver el mapa de 3 km</a></p></section>
-      <a class="btn wa" href="${wa(resumenDia())}" target="_blank" rel="noopener">${ico(WA)}Enviar el resumen por WhatsApp</a>
-      <a class="btn borde" id="csv" href="#" download>${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Descargar para Power BI o Excel</a>
+      <section class="bloque"><h2>Zonas húmedas</h2>
+        <a class="zonas" href="#/mapa"><canvas class="mapa mini" id="mini" role="img" aria-label="Mapa de riesgo por humedad"></canvas>${zonas}</a></section>
       <p class="nota">${D.ejemplo ? "Ejemplo con datos de prueba." : `Calculado el ${hora(D.generado)} con el GFS y nuestro modelo ${esc(D.modelo)} en ${D.segundos} s.`}
         ${D.lluvia_disponible ? "La lluvia es del GFS en cada estación." : ""} ${D.modo === "demo" ? "Estaciones de demostración, no son las del fundo." : ""} ${CON_SERVIDOR && !D.ejemplo && !D.instantanea ? '<button class="enlace" id="refrescar">Actualizar</button>' : ""}</p>
     </div>`;
@@ -282,7 +283,7 @@ PANT.inicio = () => {
     mf.whenReady(() => { mf.fitBounds(L.latLngBounds(D.estaciones.map(posicion)).pad(.8), { animate: false, paddingTopLeft: [20, 20], paddingBottomRight: [20, 150] }); ponerPines(); }); }
   P.querySelectorAll("[data-id]").forEach(b => b.onclick = () => location.hash = "#/estacion/" + b.dataset.id);
   avisoEventos();
-  $("#csv").onclick = ev => { ev.preventDefault(); descargarCSV(); };
+  $("#rapWa").onclick = () => hojaWA({ texto: resumenDia(), area: rol === "riego" ? "riego" : "sanidad" });
   const rf = $("#refrescar");
   if (rf) rf.onclick = async () => { toast("Actualizando el pronóstico…"); try { await cargar(true); render(); toast("Pronóstico actualizado"); } catch (e) { toast("No se pudo actualizar: " + e.message); } };
 };
@@ -365,7 +366,7 @@ function reporte(tipo) {
       c.extra === null ? "• No hay horas aplicables: reprogramar la jornada." : `• Horas útiles por estación: ${c.prom} de 7. Aplicadores: ${c.base} → *${c.necesita}* (+${c.extra}).`,
       "• Ajustar transporte de personal e insumos al nuevo horario.", "", "Responder *CONFIRMADO* para cerrar la programación."]
       : ["✅ Sin reprogramación.", `• Turno habitual de 3 a 9 a. m. con ${c.base} aplicadores.`]; }
-  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · ChecaYa!, pronóstico a 3 km. Confirmar en campo._`].join("\n");
+  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · ChecaYA, pronóstico a 3 km. Confirmar en campo._`].join("\n");
 }
 const burbuja = t => esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
 let destino = null;
@@ -386,7 +387,7 @@ PANT.accion = id => {
         ${destino === "rrhh" ? `<label class="aplic">Aplicadores de un turno normal <input type="number" id="aplic" min="1" max="500" value="${c.base}"></label>` : ""}
       </section>
       <div class="acciones">
-        <a class="btn wa" id="enviar" href="${wa(reporte(destino))}" target="_blank" rel="noopener">${ico(WA)}Enviar a ${DESTINOS[destino]}</a>
+        <button class="btn wa" id="enviar">${ico(WA)}Enviar a ${DESTINOS[destino]}</button>
         <button class="btn borde" id="comoOrden">Guardar como orden por aprobar</button>
         <button class="btn borde" id="copiar">Copiar el mensaje</button></div>
     </div>`;
@@ -394,6 +395,7 @@ PANT.accion = id => {
   P.querySelectorAll("[data-dest]").forEach(b => b.onclick = () => { destino = b.dataset.dest; const y = P.scrollTop; PANT.accion(id); P.scrollTop = y; });
   const ap = $("#aplic"); if (ap) ap.onchange = () => { guardar("aplicadores", Math.min(500, Math.max(1, Math.round(+ap.value) || 24))); const y = P.scrollTop; PANT.accion(id); P.scrollTop = y; };
   $("#copiar").onclick = () => copiar(reporte(destino));
+  $("#enviar").onclick = () => hojaWA({ texto: reporte(destino), area: destino });
   $("#comoOrden").onclick = async () => {
     const txt = `${e.nombre}: ${VERBO[e.estado].toLowerCase()}. ` + tareasDe(rol, e).map(a => `${a[0]}: ${a[1].toLowerCase()}`).join(". ") + ".";
     try { await crearOrden(destino, txt, e.nombre, "app"); toast("Orden guardada: apruébala en Órdenes"); } catch (er) { toast(er.message); } };

@@ -1,5 +1,5 @@
 """
-Arma la versión en línea de ChecaYa! para Vercel (demostración, sin PyTorch).
+Arma la versión en línea de ChecaYA para Vercel (demostración, sin PyTorch).
 
     python app/exportar_vercel.py                 # crea ../despliegue_vercel (fuera del repo)
     cd ../despliegue_vercel && vercel deploy --prod
@@ -32,7 +32,7 @@ for f in PY:
 shutil.copytree(APP / "web", DESTINO / "app" / "web")
 shutil.copy2(pron, DESTINO / "app" / "datos" / "pronostico_demo.json")
 (DESTINO / "requirements.txt").write_text("flask>=3.0\nanthropic>=0.100\n", encoding="utf-8")
-(DESTINO / "index.py").write_text('''"""Entrada de Vercel: ChecaYa! en modo de demostración en línea."""
+(DESTINO / "index.py").write_text('''"""Entrada de Vercel: ChecaYA en modo de demostración en línea."""
 import os
 import sys
 
