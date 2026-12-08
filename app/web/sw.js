@@ -1,5 +1,5 @@
 // Guarda la app para abrirla sin señal; el último pronóstico se guarda aparte (localStorage).
-const C = "checaya-v5", TEJAS = "checaya-tejas";
+const C = "checaya-v6", TEJAS = "checaya-tejas";
 const SHELL = ["./", "app.css", "app.js", "operacion.js", "icon.svg", "manifest.webmanifest", "fonts/bricolage-latin-wght.woff2",
   "fonts/atkinson-hyperlegible-latin-400-normal.woff2", "fonts/atkinson-hyperlegible-latin-700-normal.woff2",
   "vendor/leaflet/leaflet.css", "vendor/leaflet/leaflet.js"];

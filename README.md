@@ -1,4 +1,4 @@
-# ChecaYA · el supervisor de campo que decide contigo la aplicación de la madrugada
+# ChecaYa! · el supervisor de campo que decide contigo la aplicación de la madrugada
 
 **Hackathon IA PUCP 2026** (DSC PUCP × Grupo IA-PUCP)
 
@@ -7,6 +7,7 @@
 **Video pitch:** [LINK VIDEO]
 **Integrantes:** [INTEGRANTES]
 **Reporte del producto:** [REPORTE_PRODUCTO.md](REPORTE_PRODUCTO.md)
+**App en línea (demostración):** https://checaya-nine.vercel.app — entrar con «Entrar en modo demostración»
 
 ## Qué hace y para quién
 
@@ -57,6 +58,16 @@ python app/servidor.py                                   # http://localhost:8000
 ```
 
 Sin la web, `python app/motor.py` imprime el semáforo de mañana.
+
+### Versión en línea (Vercel)
+
+https://checaya-nine.vercel.app sirve la misma app con estaciones de demostración y el **último pronóstico calculado con nuestro modelo** (la fecha y hora se ven en la barra superior). Vercel no corre PyTorch, así que ahí no se recalcula: el pronóstico del día lo calcula la app local. En esa versión las órdenes se guardan en el propio celular. Para publicar un pronóstico nuevo:
+
+```bash
+python app/servidor.py                      # recalcula el pronóstico con el GFS más reciente
+python app/exportar_vercel.py               # arma ../despliegue_vercel (sin datos privados)
+cd ../despliegue_vercel && vercel deploy --prod
+```
 
 ### En el celular, con el túnel de Cloudflare
 

@@ -1,5 +1,5 @@
 """
-ChecaYA · operaciones del fundo alrededor del pronóstico: órdenes al equipo (con aprobación del profesional),
+ChecaYa! · operaciones del fundo alrededor del pronóstico: órdenes al equipo (con aprobación del profesional),
 estimación de costos y resumen del día. Todo sale del pronóstico que arma motor.py con el modelo del equipo.
 
 La app propone; la decisión final la toma el Jefe de Fundo. Por eso cada orden nace como BORRADOR y solo pasa a
@@ -36,11 +36,31 @@ COSTOS_BASE = {
 
 
 # --------------------------------------------------------------------------- órdenes
+_memoria = threading.local()
+
+
+class en_memoria:
+    """Órdenes que manda el propio equipo, para un despliegue sin disco (p. ej. Vercel): se leen y escriben en
+    memoria durante el pedido y se devuelven al equipo, que las guarda."""
+
+    def __init__(self, ordenes):
+        self.ordenes = [o for o in (ordenes or []) if isinstance(o, dict) and o.get("id") and o.get("estado") in ESTADOS][-300:]
+
+    def __enter__(self):
+        _memoria.lista = self.ordenes
+        return self
+
+    def __exit__(self, *_):
+        self.ordenes, _memoria.lista = _memoria.lista, None
+
+
 def _archivo(modo):
     return DATOS / f"ordenes_{'privado' if modo == 'privado' else 'demo'}.json"
 
 
 def _leer(modo):
+    if getattr(_memoria, "lista", None) is not None:
+        return _memoria.lista
     f = _archivo(modo)
     if not f.exists():
         return []
@@ -51,6 +71,9 @@ def _leer(modo):
 
 
 def _escribir(modo, ordenes):
+    if getattr(_memoria, "lista", None) is not None:
+        _memoria.lista = ordenes[-300:]
+        return
     DATOS.mkdir(exist_ok=True)
     tmp = _archivo(modo).with_suffix(".tmp")
     tmp.write_text(json.dumps(ordenes[-300:], ensure_ascii=False, indent=1), encoding="utf-8")
@@ -97,6 +120,25 @@ def cambiar(modo, oid, estado, quien="Jefe de Fundo"):
                 raise ValueError(f"Una orden {o['estado']} no puede pasar a {estado}.")
             o["estado"] = estado
             o["historial"].append({"estado": estado, "cuando": ahora(), "quien": str(quien)[:40]})
+            _escribir(modo, ordenes)
+    return o
+
+
+def editar(modo, oid, instruccion, quien="Jefe de Fundo"):
+    """Cambia el texto de una orden que aún no sale (borrador o aprobada). Queda en el historial."""
+    instruccion = " ".join(str(instruccion or "").split())[:400]
+    if not instruccion:
+        raise ValueError("La orden necesita una instrucción.")
+    with _lock:
+        ordenes = _leer(modo)
+        o = next((x for x in ordenes if x["id"] == oid), None)
+        if o is None:
+            raise KeyError("No existe esa orden.")
+        if o["estado"] not in ("borrador", "aprobada"):
+            raise ValueError("Solo se edita una orden que aún no se envía.")
+        if instruccion != o["instruccion"]:
+            o["instruccion"] = instruccion
+            o["historial"].append({"estado": o["estado"], "cuando": ahora(), "quien": str(quien)[:40], "nota": "editada"})
             _escribir(modo, ordenes)
     return o
 

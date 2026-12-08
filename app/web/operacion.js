@@ -1,4 +1,4 @@
-/* ChecaYA · ingreso, asistente, órdenes, reporte y ajustes del fundo.
+/* ChecaYa! · ingreso, asistente, órdenes, reporte y ajustes del fundo.
    Se carga después de app.js y usa sus utilidades ($, esc, leer, guardar, api, D, rol, render…).
    Regla de producto: la app propone; la decisión final es del profesional. Las órdenes nacen en borrador. */
 "use strict";
@@ -24,7 +24,7 @@ async function rostroDisponible() {
 }
 async function activarRostro(token) {
   const cred = await navigator.credentials.create({ publicKey: {
-    challenge: azar(32), rp: { name: "ChecaYA" },
+    challenge: azar(32), rp: { name: "ChecaYa!" },
     user: { id: azar(16), name: "fundo@checaya", displayName: ROLES[rol || "jefe"].nombre },
     pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
     authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" },
@@ -62,7 +62,7 @@ const CARA = `<svg viewBox="0 0 120 120" class="cara" aria-hidden="true"><path d
 PANT.ingreso = async () => {
   $("#tabbar").hidden = true;
   P.innerHTML = `<section class="ingreso">
-    <div class="ing-marca"><img src="icon.svg" alt=""><span>Checa<b>YA</b></span></div>
+    <div class="ing-marca"><img src="icon.svg" alt=""><span>Checa<b>Ya!</b></span></div>
     <p class="ing-lema">Checa hoy en la tarde, decide la madrugada.</p>
     <button class="escaner" id="rostro" aria-label="Ingresar con rostro">${CARA}<span class="barrido"></span></button>
     <p class="ing-estado" id="ingEstado" aria-live="polite">Ingresa con tu rostro o huella</p>
@@ -152,11 +152,46 @@ function perfilExtraEventos() {
 
 /* ------------------------------------------------------------------ órdenes */
 const EST_ORDEN = { borrador: "Por aprobar", aprobada: "Aprobada", enviada: "Enviada", confirmada: "Confirmada", cerrada: "Cerrada", descartada: "Descartada" };
+/* En la versión en línea (sin disco en el servidor) las órdenes viven en este equipo, con las mismas reglas. */
+const SIG_ORDEN = { borrador: ["aprobada", "descartada"], aprobada: ["enviada", "descartada"], enviada: ["confirmada", "cerrada"], confirmada: ["cerrada"], cerrada: [], descartada: [] };
+const ordLocales = () => leer("ordenes_equipo", []);
+function ordenLocal(ruta, c) {
+  const L = ordLocales(), ahora = new Date().toISOString(), q = String((c && c.quien) || quien()).slice(0, 40);
+  const limpio = t => String(t || "").split(/\s+/).filter(Boolean).join(" ").slice(0, 400);
+  if (!c) { const dia = new URLSearchParams(ruta.split("?")[1] || "").get("dia");
+    return { ordenes: L.filter(o => !dia || o.dia === dia).sort((a, b) => b.creada.localeCompare(a.creada)) }; }
+  let o;
+  if (ruta === "ordenes") {
+    const destino = DESTINOS[c.destino] ? c.destino : "sanidad", instruccion = limpio(c.instruccion);
+    if (!instruccion) throw new Error("La orden necesita una instrucción.");
+    o = { id: Array.from(azar(4), x => x.toString(16).padStart(2, "0")).join(""), dia: D.dia, destino, destino_nombre: DESTINOS[destino],
+      estacion: c.estacion ? String(c.estacion).slice(0, 60) : null, instruccion, estado: "borrador", origen: c.origen || "app",
+      creada: ahora, historial: [{ estado: "borrador", cuando: ahora, quien: q }] };
+    L.push(o);
+  } else {
+    o = L.find(x => x.id === ruta.split("/")[1]);
+    if (!o) throw new Error("No existe esa orden.");
+    if (c.instruccion != null) {
+      if (!["borrador", "aprobada"].includes(o.estado)) throw new Error("Solo se edita una orden que aún no se envía.");
+      const t = limpio(c.instruccion); if (!t) throw new Error("La orden necesita una instrucción.");
+      if (t !== o.instruccion) { o.instruccion = t; o.historial.push({ estado: o.estado, cuando: ahora, quien: q, nota: "editada" }); }
+    } else if (c.estado !== o.estado) {
+      if (!(SIG_ORDEN[o.estado] || []).includes(c.estado)) throw new Error(`Una orden ${o.estado} no puede pasar a ${c.estado}.`);
+      o.estado = c.estado; o.historial.push({ estado: c.estado, cuando: ahora, quien: q });
+    }
+  }
+  guardar("ordenes_equipo", L.slice(-300));
+  return o;
+}
 async function apiJSON(ruta, cuerpo) {
+  const enEquipo = CON_SERVIDOR && (await estadoServidor()).ordenes_en_equipo;
+  if (enEquipo && ruta.startsWith("ordenes")) return ordenLocal(ruta, cuerpo);
+  if (enEquipo && ruta === "agente") cuerpo = { ...cuerpo, ordenes: ordLocales() };
   const r = await fetch(api(ruta), cuerpo ? { method: "POST", headers: { "Content-Type": "application/json", ...cabeceras() }, body: JSON.stringify(cuerpo) }
     : { headers: cabeceras(), cache: "no-store" });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Error " + r.status);
+  if (enEquipo && ruta === "agente" && Array.isArray(j.ordenes)) guardar("ordenes_equipo", j.ordenes);
   return j;
 }
 const quien = () => ROLES[rol || "jefe"].nombre;
@@ -165,19 +200,24 @@ async function crearOrden(destino, instruccion, estacion, origen) {
 }
 const moverOrden = (id, estado) => apiJSON("ordenes/" + id, { estado, quien: quien() });
 function textoOrden(o) {
-  return [`*ChecaYA · Orden para ${o.destino_nombre}*`, `Madrugada del ${fecha(o.dia, true)}${o.estacion ? " · " + o.estacion : ""}`, "",
+  return [`*ChecaYa! · Orden para ${o.destino_nombre}*`, `Madrugada del ${fecha(o.dia, true)}${o.estacion ? " · " + o.estacion : ""}`, "",
     o.instruccion, "", `Aprobada por: ${quien()}`, "Responder *CONFIRMADO* al recibir."].join("\n");
 }
 function tarjetaOrden(o, compacta) {
-  const pasos = { borrador: [["aprobada", "Aprobar", "alba"], ["descartada", "Descartar", "fantasma"]],
-    aprobada: [["enviar", "Enviar por WhatsApp", "wa"], ["descartada", "Descartar", "fantasma"]],
-    enviada: [["confirmada", "Confirmaron", "alba"], ["cerrada", "Cerrar", "fantasma"]], confirmada: [["cerrada", "Cerrar", "alba"]] }[o.estado] || [];
+  const pasos = { borrador: [["aprobada", "Aprobar", "alba"], ["editar", "Editar", "fantasma"], ["descartada", "Descartar", "fantasma"]],
+    aprobada: [["enviar", "Enviar por WhatsApp", "wa"], ["editar", "Editar", "fantasma"], ["descartada", "Descartar", "fantasma"]],
+    enviada: [["confirmada", "Confirmaron", "alba"], ["recordar", "Recordar", "fantasma"], ["cerrada", "Cerrar", "fantasma"]],
+    confirmada: [["cerrada", "Cerrar", "alba"]] }[o.estado] || [];
+  const ult = o.historial[o.historial.length - 1], min = Math.round((Date.now() - new Date(ult.cuando)) / 60000);
+  const espera = o.estado === "enviada" && min >= 30 ? `<p class="nota alerta">Sin confirmar hace ${min < 120 ? min + " min" : Math.round(min / 60) + " h"}: recuérdales o reasigna.</p>` : "";
   return `<article class="orden e-${o.estado}" data-orden="${o.id}">
     <header><b>${esc(o.destino_nombre)}</b><span class="chip-est ${o.estado}">${EST_ORDEN[o.estado]}</span></header>
     ${o.estacion ? `<p class="nota">${esc(o.estacion)}</p>` : ""}<p class="instr">${esc(o.instruccion)}</p>
-    ${compacta ? "" : `<ol class="linea-tiempo">${o.historial.map(h => `<li><span>${EST_ORDEN[h.estado]}</span> ${esc(h.quien)} · ${hora(h.cuando)}</li>`).join("")}</ol>`}
-    ${pasos.length ? `<div class="pasos">${pasos.map(([a, t, c]) => a === "enviar"
+    ${compacta ? "" : `<ol class="linea-tiempo">${o.historial.map(h => `<li><span>${h.nota === "editada" ? "Editada" : EST_ORDEN[h.estado]}</span> ${esc(h.quien)} · ${hora(h.cuando)}</li>`).join("")}</ol>`}
+    ${espera}${pasos.length ? `<div class="pasos">${pasos.map(([a, t, c]) => a === "enviar"
       ? `<a class="btn wa mini" data-enviar="${o.id}" href="${waA(textoOrden(o), o.destino)}" target="_blank" rel="noopener">${ico(WA)}${t}</a>`
+      : a === "recordar" ? `<a class="btn fantasma mini" href="${waA("*Recordatorio*\n" + textoOrden(o), o.destino)}" target="_blank" rel="noopener">${ico(WA)}${t}</a>`
+      : a === "editar" ? `<button class="btn fantasma mini" data-editar="${o.id}">${t}</button>`
       : `<button class="btn ${c} mini" data-mover="${o.id}" data-a="${a}">${t}</button>`).join("")}</div>` : ""}
     ${o.origen === "asistente" && o.estado === "borrador" ? '<p class="nota ia">Propuesta del asistente: revisa antes de aprobar.</p>' : ""}
   </article>`;
@@ -189,6 +229,17 @@ function eventosOrdenes(raiz, alCambiar) {
     catch (e) { toast(e.message); b.disabled = false; } });
   raiz.querySelectorAll("[data-enviar]").forEach(a => a.addEventListener("click", async () => {
     try { await moverOrden(a.dataset.enviar, "enviada"); setTimeout(alCambiar, 300); } catch (e) { toast(e.message); } }));
+  raiz.querySelectorAll("[data-editar]").forEach(b => b.onclick = () => {
+    const art = b.closest(".orden"), p = art.querySelector(".instr");
+    p.outerHTML = `<div class="editor"><textarea rows="4" maxlength="400" aria-label="Instrucción">${esc(p.textContent)}</textarea>
+      <div class="pasos"><button class="btn alba mini" data-guardar>Guardar cambios</button><button class="btn fantasma mini" data-cancelar>Cancelar</button></div></div>`;
+    art.querySelector(".pasos:not(.editor .pasos)").hidden = true;
+    const ta = art.querySelector(".editor textarea"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    art.querySelector("[data-cancelar]").onclick = alCambiar;
+    art.querySelector("[data-guardar]").onclick = async () => {
+      try { await apiJSON("ordenes/" + b.dataset.editar, { instruccion: ta.value, quien: quien() }); toast("Orden editada"); alCambiar(); }
+      catch (e) { toast(e.message); } };
+  });
 }
 function sugerenciaOrden(destino) {
   const malas = D.estaciones.filter(e => e.estado !== "ok"), nombres = malas.map(e => e.nombre).join(", ");
@@ -198,7 +249,7 @@ function sugerenciaOrden(destino) {
     rrhh: `Prever cuadrilla extra para cerrar la aplicación antes de las 11:00 en ${nombres}.` }[destino];
 }
 PANT.ordenes = async () => {
-  P.innerHTML = cielo("alba", `<h1>Órdenes</h1><p class="sub">ChecaYA prepara; tú apruebas y envías. Nada sale sin tu visto bueno.</p>`) +
+  P.innerHTML = cielo("alba", `<h1>Órdenes</h1><p class="sub">ChecaYa! prepara; tú apruebas y envías. Nada sale sin tu visto bueno.</p>`) +
     `<div class="cuerpo"><div id="contador" class="contador"></div>
       <button class="btn alba" id="nueva">+ Nueva orden</button>
       <form id="formOrden" class="bloque form-orden" hidden>
@@ -209,6 +260,9 @@ PANT.ordenes = async () => {
       <div id="lista"><p class="nota">Cargando…</p></div>
       <a class="btn borde" href="#/reporte">Ver el reporte del día</a></div>`;
   let destino = "sanidad";
+  const pre = JSON.parse(sessionStorage.getItem("borradorOrden") || "null");
+  if (pre) { sessionStorage.removeItem("borradorOrden"); $("#formOrden").hidden = false; $("#ordTxt").value = pre.instruccion;
+    if (pre.estacion) $("#ordEst").value = pre.estacion; $("#ordTxt").focus(); }
   const cargarLista = async () => {
     let ordenes = [];
     try { ordenes = (await apiJSON("ordenes?dia=" + D.dia)).ordenes; } catch (e) { $("#lista").innerHTML = `<p class="nota">${esc(e.message)}</p>`; return; }
@@ -237,7 +291,7 @@ PANT.reporte = async () => {
   P.innerHTML = `<div class="barra-rep no-imprimir"><a class="volver" href="#/ordenes">‹ Volver</a>
       <button class="btn alba mini" id="imprimir">Imprimir o guardar PDF</button></div>
     <article class="reporte" id="rep"><header><img src="icon.svg" alt=""><div><h1>Reporte de madrugada</h1>
-      <p>ChecaYA · ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.</p></div></header>
+      <p>ChecaYa! · ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.</p></div></header>
       <p class="rep-meta">Calculado el ${hora(D.generado)} con el GFS y nuestro modelo ${esc(D.modelo)} (celdas de 3 km). ${D.modo === "demo" ? "Estaciones de demostración." : "Estaciones del fundo."}</p>
       <section><h2>${esc(titulo)}</h2>${detalle ? `<p>${esc(detalle[0].toUpperCase() + detalle.slice(1))}.</p>` : ""}
         <table><tr><th>Estación</th><th>Estado</th><th>Mejor ventana</th><th>Lluvia</th><th>Humedad</th><th>Viento</th><th>Confianza</th></tr>
@@ -252,7 +306,7 @@ PANT.reporte = async () => {
         <p>☐ Aplicar según plan &nbsp; ☐ Ajustar horario &nbsp; ☐ Reprogramar</p>
         <div class="lineas"><span>Nombre y firma del Jefe de Fundo</span><span>Hora</span></div></section>
       <footer>Humedad, temperatura y viento: modelo de downscaling del equipo (21 U-Net + ridge, los mismos pesos de Kaggle). Lluvia: GFS en cada estación.
-        Umbrales: testimonio de un supervisor de campo, por validar. ChecaYA sugiere; decide el profesional.</footer></article>
+        Umbrales: testimonio de un supervisor de campo, por validar. ChecaYa! sugiere; decide el profesional.</footer></article>
     <div class="acciones no-imprimir cuerpo"><a class="btn wa" href="${waA(resumenDia(), "sanidad")}" target="_blank" rel="noopener">${ico(WA)}Enviar el resumen por WhatsApp</a>
       <button class="btn borde" id="repCsv">Descargar datos para Power BI o Excel</button></div>`;
   $("#imprimir").onclick = () => print();
@@ -299,7 +353,7 @@ PANT.asistente = async () => {
   if (location.hash !== "#/asistente") return;
   const nombre = ROLES[rol || "jefe"].nombre.split(" ")[0];
   P.innerHTML = `<section class="asis ${h.length ? "" : "vacio-chat"}">
-    <header class="asis-cab"><span class="asis-titulo"><img src="icon.svg" alt="">ChecaYA <small>${est.ia === "claude" ? "con Claude" : "modo local"}</small></span>
+    <header class="asis-cab"><span class="asis-titulo"><img src="icon.svg" alt="">ChecaYa! <small>${est.ia === "claude" ? "con Claude" : "modo local"}</small></span>
       <button class="icono" id="nuevoChat" aria-label="Nueva conversación" title="Nueva conversación">${ico('<path d="M12 5v14M5 12h14"/>')}</button></header>
     <div class="asis-msgs" id="msgs" aria-live="polite">
       <div class="asis-hola"><img src="icon.svg" alt=""><h1>¿Qué decidimos hoy, ${esc(nombre)}?</h1>
@@ -331,6 +385,7 @@ PANT.asistente = async () => {
       const nuevo = { rol: "ia", texto: r.texto, tarjetas: r.tarjetas, motor: r.motor, aviso: r.aviso };
       const h2 = historial(); h2.push(nuevo); guardarHist(h2);
       $("#pensando").outerHTML = burbujaChat(nuevo);
+      escribir(msgs.lastElementChild);
     } catch (e) {
       $("#pensando").outerHTML = `<div class="msg ia"><p>No pude responder: ${esc(e.message)}. Revisa la conexión e inténtalo otra vez.</p></div>`;
     }
@@ -345,4 +400,88 @@ function burbujaChat(m) {
   return `<div class="msg ia"><p>${md(m.texto)}</p>${(m.tarjetas || []).map(tarjeta).join("")}
     ${m.aviso ? `<p class="nota">${esc(m.aviso)}</p>` : ""}<div class="msg-acc"><button class="icono" data-copiar="${esc(m.texto)}" onclick="copiar(this.dataset.copiar)" aria-label="Copiar">${ico('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}</button>
     <span class="motor">${m.motor === "claude" ? "Claude" : "Local"}</span></div></div>`;
+}
+
+/* La respuesta aparece palabra por palabra y luego sus tarjetas (sin animación si el sistema la reduce). */
+function escribir(el) {
+  if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const p = el.querySelector("p"); if (!p) return;
+  const nodos = [], w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) nodos.push(w.currentNode);
+  let i = 0;
+  nodos.forEach(n => {
+    const f = document.createDocumentFragment();
+    n.textContent.split(/(\s+)/).forEach(t => { if (!t) return;
+      if (/^\s+$/.test(t)) { f.append(t); return; }
+      const sp = document.createElement("span"); sp.className = "pal"; sp.style.animationDelay = (i++ * 28) + "ms"; sp.textContent = t; f.append(sp); });
+    n.replaceWith(f);
+  });
+  el.querySelectorAll(".tarjeta, .msg-acc").forEach((t, k) => { t.classList.add("tarde"); t.style.animationDelay = (i * 28 + 120 + k * 90) + "ms"; });
+}
+
+/* ------------------------------------------------------------------ aviso del día (Mañana): así llega un aviso */
+const claveAviso = () => `aviso:${D.modo}:${D.dia}`;
+function avisoPropuesto() {
+  const malas = D.estaciones.filter(e => e.estado !== "ok");
+  if (!malas.length) return null;
+  const lluvia = malas.filter(e => e.variables.lluvia.estado !== "ok"), hum = malas.filter(e => e.variables.humedad.estado !== "ok");
+  const max = (l, k) => Math.max(...l.map(e => +e.variables[k].valor));
+  const riesgo = [lluvia.length && `lluvia de hasta ${max(lluvia, "lluvia")} mm`, hum.length && `humedad alta sostenida (hasta ${max(hum, "humedad")} %)`]
+    .filter(Boolean).join(" y ");
+  const ventanas = malas.map(e => { const w = mejorVentana(e.barra); return w ? `${e.nombre} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : `${e.nombre} sin ventana`; });
+  const todas = malas.length === D.estaciones.length, cri = malas.some(e => e.estado === "cri");
+  return { titulo: cri ? "Reprogramar antes del amanecer" : "Revisar antes del amanecer",
+    donde: todas ? `Las ${malas.length} estaciones` : malas.map(e => e.nombre).join(", "),
+    cuando: `${cuando()}, de 3 a 9 a. m.`, riesgo: riesgo[0].toUpperCase() + riesgo.slice(1),
+    tarea: cri ? "Reprogramar o aplicar solo en la mejor ventana" : "Confirmar la aplicación antes de las 3:00",
+    acargo: "Sanidad, con la cuadrilla de aplicadores", estacion: malas.length === 1 ? malas[0].nombre : "",
+    instruccion: `${sugerenciaOrden("sanidad")} Ventanas: ${ventanas.join("; ")}`.replace(/([^.])$/, "$1.") };
+}
+function avisoHTML() {
+  const a = avisoPropuesto(); if (!a) return "";
+  return `<section class="aviso-dia" id="avisoDia" aria-labelledby="avisoTit"><div class="aviso-cab"><h2 id="avisoTit">Así llega el aviso</h2><span>Por aprobar</span></div>
+    <div class="aviso-hoja"><p class="aviso-tit">ChecaYa! · ${esc(a.titulo)}</p>
+      <dl>${[["Dónde", a.donde], ["Cuándo", a.cuando], ["Riesgo", a.riesgo], ["Tarea", a.tarea], ["A cargo", a.acargo]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div>
+    <div id="avisoAcc" class="aviso-acc"></div>
+    <p class="aviso-pie">Nada llega a la cuadrilla sin tu visto bueno.</p></section>`;
+}
+async function avisoEventos() {
+  const caja = $("#avisoAcc"); if (!caja) return;
+  const a = avisoPropuesto(), estado = leer(claveAviso(), {});
+  let o = null;
+  if (estado.id) try { o = (await apiJSON("ordenes?dia=" + D.dia)).ordenes.find(x => x.id === estado.id) || null; } catch (e) { /* sin red: se muestra la propuesta */ }
+  if (!$("#avisoAcc")) return;
+  const pintar = html => { caja.innerHTML = html; };
+  if (estado.descartado) {
+    $("#avisoDia").classList.add("plegado");
+    pintar(`<p class="nota">Aviso descartado por ti. <button class="enlace" id="avDeshacer">Deshacer</button></p>`);
+    $("#avDeshacer").onclick = () => { guardar(claveAviso(), {}); render(); }; return;
+  }
+  if (!o || o.estado === "descartada") {
+    pintar(`<button class="btn alba" id="avAprobar">Aprobar</button><button class="btn fantasma" id="avEditar">Editar</button><button class="btn fantasma" id="avDescartar">Descartar</button>`);
+    $("#avAprobar").onclick = async ev => { ev.target.disabled = true;
+      try { const n = await crearOrden("sanidad", a.instruccion, a.estacion, "aviso"); await moverOrden(n.id, "aprobada");
+        guardar(claveAviso(), { id: n.id }); toast("Aviso aprobado: ya puedes enviarlo"); avisoEventos(); }
+      catch (e) { toast(e.message); ev.target.disabled = false; } };
+    $("#avEditar").onclick = () => { sessionStorage.setItem("borradorOrden", JSON.stringify({ instruccion: a.instruccion, estacion: a.estacion })); location.hash = "#/ordenes"; };
+    $("#avDescartar").onclick = () => { guardar(claveAviso(), { descartado: true }); toast("Aviso descartado"); avisoEventos(); };
+    return;
+  }
+  $("#avisoDia .aviso-cab span").textContent = EST_ORDEN[o.estado];
+  $("#avisoDia").dataset.estado = o.estado;
+  if (o.estado === "aprobada" || o.estado === "borrador") {
+    pintar(`<a class="btn wa" id="avEnviar" href="${waA(textoOrden(o), "sanidad")}" target="_blank" rel="noopener">${ico(WA)}Enviar a Sanidad por WhatsApp</a>
+      <a class="btn fantasma" href="#/ordenes">Ver en Órdenes</a>`);
+    $("#avEnviar").addEventListener("click", async () => { try { if (o.estado === "borrador") await moverOrden(o.id, "aprobada");
+      await moverOrden(o.id, "enviada"); setTimeout(avisoEventos, 400); } catch (e) { toast(e.message); } });
+  } else if (o.estado === "enviada") {
+    pintar(`<p class="burbuja-espera">Enviado a Sanidad · esperando que respondan <b>CONFIRMADO</b></p>
+      <button class="btn alba" id="avConf">Marcar como confirmado</button>
+      <a class="btn fantasma" href="${waA("*Recordatorio*\n" + textoOrden(o), "sanidad")}" target="_blank" rel="noopener">Recordar</a>`);
+    $("#avConf").onclick = async () => { try { await moverOrden(o.id, "confirmada"); avisoEventos(); } catch (e) { toast(e.message); } };
+  } else {
+    pintar(`<p class="burbuja-ok"><small>Sanidad</small>Confirmado, vamos al lote ✓</p>
+      ${o.estado === "confirmada" ? '<button class="btn fantasma" id="avCerrar">Cerrar el aviso</button>' : '<p class="nota">Aviso cerrado y registrado en Órdenes.</p>'}`);
+    const c = $("#avCerrar"); if (c) c.onclick = async () => { try { await moverOrden(o.id, "cerrada"); avisoEventos(); } catch (e) { toast(e.message); } };
+  }
 }

@@ -1,5 +1,5 @@
 """
-ChecaYA · asistente del fundo. Responde con los datos del pronóstico (nuestro modelo a 3 km + lluvia del GFS) y
+ChecaYa! · asistente del fundo. Responde con los datos del pronóstico (nuestro modelo a 3 km + lluvia del GFS) y
 ejecuta acciones: resumen, ficha de una estación, costos, órdenes (como BORRADOR, para que el profesional apruebe)
 y el reporte del día.
 
@@ -18,7 +18,7 @@ import operaciones as OP
 MODELO_IA = os.environ.get("CHECAYA_MODELO", "claude-opus-5-5")
 MAX_VUELTAS = 6
 
-SISTEMA = """Eres el asistente de ChecaYA, una app para el Jefe de Fundo y el Supervisor de Riego de un fundo de arándano \
+SISTEMA = """Eres el asistente de ChecaYa!, una app para el Jefe de Fundo y el Supervisor de Riego de un fundo de arándano \
 en el Callejón de Huaylas (Caraz y Yungay, Áncash). Ayudas a decidir hoy en la tarde si la aplicación de la madrugada \
 de mañana (3:00 a 9:00, hasta 11:00 si llueve) va, se hace con cuidado o se reprograma, estación por estación.
 
@@ -93,7 +93,7 @@ class Contexto:
         if nombre == "proponer_orden":
             e = OP.buscar_estacion(self.D, entrada.get("estacion", "")) if entrada.get("estacion") else None
             o = OP.crear(self.modo, entrada.get("destino", "sanidad"), entrada.get("instruccion", ""), self.D["dia"],
-                         e["nombre"] if e else None, origen="asistente", autor="Asistente ChecaYA")
+                         e["nombre"] if e else None, origen="asistente", autor="Asistente ChecaYa!")
             self.tarjetas.append({"tipo": "orden", "orden": o})
             return {"orden_creada": o["id"], "estado": "borrador", "destino": o["destino_nombre"],
                     "nota": "Queda en borrador hasta que el Jefe de Fundo la apruebe en Órdenes."}
@@ -166,8 +166,11 @@ def responder_local(mensaje, ctx):
         r = ctx.ejecutar("listar_ordenes", {})
         n = len(r["ordenes"])
         borr = sum(o["estado"] == "borrador" for o in r["ordenes"])
-        return (f"Hoy hay {n} órdenes" + (f"; {borr} esperan tu aprobación." if borr else ".")) if n else \
-            "Todavía no hay órdenes para este día. Pídeme, por ejemplo: «avisa a Sanidad»."
+        if not n:
+            return "Todavía no hay órdenes para este día. Pídeme, por ejemplo: «avisa a Sanidad»."
+        total = "Hoy hay 1 orden" if n == 1 else f"Hoy hay {n} órdenes"
+        pend = "" if not borr else ("; 1 espera tu aprobación" if borr == 1 else f"; {borr} esperan tu aprobación")
+        return total + pend + "."
     if e is not None:
         f = ctx.ejecutar("consultar_estacion", {"estacion": e["nombre"]})
         v = f"mejor ventana de {f['mejor_ventana']}" if f["mejor_ventana"] else "sin una ventana buena antes de las 9"

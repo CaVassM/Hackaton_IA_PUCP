@@ -1,4 +1,4 @@
-/* ChecaYA · app móvil (una sola página, sin librerías).
+/* ChecaYa! · app móvil (una sola página, sin librerías).
    Datos: ../api/pronostico y ../api/validacion del servidor (app/servidor.py). */
 "use strict";
 const $ = s => document.querySelector(s);
@@ -104,20 +104,21 @@ async function cargar(refrescar) {
 }
 function avisoDe(j) {
   if (j.modo === "privado") aviso((j.aviso ? j.aviso + " " : "") + "Modo privado: estaciones reales. No grabar ni compartir esta pantalla.", "ejemplo");
+  else if (j.instantanea) aviso(`Versión en línea: último pronóstico del modelo, calculado el ${hora(j.generado)}.`);
   else aviso(j.aviso || "");
 }
 
 /* ------------------------------------------------------------------ textos para compartir */
 function resumen(e) {
   const v = e.variables, R = ROLES[rol || "jefe"], w = mejorVentana(e.barra);
-  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}`,
+  return [`*ChecaYa!* · ${cuando()} ${fecha(D.dia)}`,
     `${e.nombre}: *${TXT[e.estado].toUpperCase()}*${w ? ` · mejor ventana ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ""}`,
     `Lluvia ${v.lluvia.valor} mm · Humedad: ${v.humedad.detalle.toLowerCase()} · Viento máx. ${v.viento.valor} km/h · DPV ${v.dpv.valor} hPa`,
     `Acciones (${R.nombre}):`, ...tareasDe(rol || "jefe", e).map(a => `• ${a[0]}: ${a[1]}`),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
 }
 function resumenDia() {
-  return [`*ChecaYA* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
+  return [`*ChecaYa!* · ${cuando()} ${fecha(D.dia)}, de 3 a 9 a. m.`,
     ...D.estaciones.map(e => { const w = mejorVentana(e.barra);
       return `${e.estado === "cri" ? "🔴" : e.estado === "mod" ? "🟡" : "🟢"} ${e.nombre}: ${VERBO[e.estado]}${w ? `, ${e.estado === "cri" ? "única ventana posible" : "mejor ventana"} de ${horaTxt(w.desde)} a ${horaTxt(w.hasta)}` : ", sin ventana buena"}`; }),
     D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : "_Pronóstico de modelo a 3 km; confirmar en campo._"].join("\n");
@@ -129,9 +130,9 @@ const wa = t => `https://wa.me/?text=${encodeURIComponent(t)}`;
 
 /* ------------------------------------------------------------------ cielo y cordillera */
 const CORDILLERA = `<svg class="cordillera" viewBox="0 0 390 120" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M0 120V78l34-20 26 12 38-44 22 18 18-10 30 30 28-22 20 8 40-42 26 28 22-12 30 30 24-14 32 26v54z" fill="#3A3F72" opacity=".7"/>
-  <path d="M98 26l14 16-8-2-6 6-6-8zM252 18l15 18-9-3-6 6-7-9z" fill="#E7EAF6" opacity=".9"/>
-  <path d="M0 120V96l40-14 30 8 44-22 36 16 34-10 40 18 36-14 44 12 40-10 46 16v30z" fill="#252A52"/></svg>`;
+  <path d="M0 120V78l34-20 26 12 38-44 22 18 18-10 30 30 28-22 20 8 40-42 26 28 22-12 30 30 24-14 32 26v54z" fill="#4A2D7C" opacity=".7"/>
+  <path d="M98 26l14 16-8-2-6 6-6-8zM252 18l15 18-9-3-6 6-7-9z" fill="#F1EDF8" opacity=".9"/>
+  <path d="M0 120V96l40-14 30 8 44-22 36 16 34-10 40 18 36-14 44 12 40-10 46 16v30z" fill="#2E1A50"/></svg>`;
 function cielo(tipo, contenido) {
   let fondo = "";
   if (tipo === "tormenta") fondo = `<div class="gotas">${Array.from({ length: 22 }, (_, k) => `<i style="left:${(k * 47) % 100}%;animation-delay:-${((k * 37) % 100) / 100}s;animation-duration:${.8 + (k % 4) * .1}s"></i>`).join("")}</div>`;
@@ -201,7 +202,7 @@ function dibujar(cv, capa, ancho, v, sinPuntos) {
   if (!sinPuntos) for (const e of D.estaciones) {
     const [r, c] = e.celda, [x, y] = xy(r, c);
     g.beginPath(); g.arc(x, y, Math.max(5, k * .45), 0, 7);
-    g.fillStyle = e.estado === "cri" ? "#B3261E" : e.estado === "mod" ? "#E0A33A" : "#1F7A47";
+    g.fillStyle = e.estado === "cri" ? "#B3261E" : e.estado === "mod" ? "#E0A33A" : "#2E7D3A";
     g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#fff"; g.stroke();
   }
 }
@@ -217,10 +218,10 @@ PANT.portada = () => {
   const r = rol || "jefe";
   P.innerHTML = `<section class="portada">
     <div class="escena" aria-hidden="true"><div class="cielo-anim"></div><span class="sol"></span><div class="sat" id="satPortada"></div><div class="velo"></div>
-      <svg viewBox="0 0 390 170" preserveAspectRatio="none"><path d="M0 170V96l40-22 34 14 46-60 28 24 22-12 36 40 34-30 24 10 48-56 32 36 26-16 36 40 30-18 34 30v94z" fill="#2E3366"/>
-      <path d="M120 28l18 22-11-3-7 8-8-11zM272 26l18 22-11-3-7 8-8-11z" fill="#EEF1F6"/>
-      <path d="M0 170v-36l46-16 36 10 52-26 44 20 40-12 48 22 42-16 52 14 30-8v48z" fill="#2A2E55"/></svg>
-      <div class="marca"><img src="icon.svg" alt="">ChecaYA</div>
+      <svg viewBox="0 0 390 170" preserveAspectRatio="none"><path d="M0 170V96l40-22 34 14 46-60 28 24 22-12 36 40 34-30 24 10 48-56 32 36 26-16 36 40 30-18 34 30v94z" fill="#3A2366"/>
+      <path d="M120 28l18 22-11-3-7 8-8-11zM272 26l18 22-11-3-7 8-8-11z" fill="#F7F6F1"/>
+      <path d="M0 170v-36l46-16 36 10 52-26 44 20 40-12 48 22 42-16 52 14 30-8v48z" fill="#33205A"/></svg>
+      <div class="marca"><img src="icon.svg" alt="">ChecaYa!</div>
       <span class="pie-foto">Cordillera Blanca y el Callejón de Huaylas. ${ATRIB}</span></div>
     <div class="texto">
       <h1>¿Se aplica mañana de madrugada?</h1>
@@ -240,7 +241,7 @@ function franja(lista) {
     ${lista.map(e => `<button class="fila" data-id="${e.id}" aria-label="${esc(e.nombre)}: ${TXT[e.estado]}">
       <span class="nom">${esc(e.nombre)}<small>${VERBO[e.estado]}</small></span>
       ${e.barra.map(b => `<span class="h e-${b.e} ${b.h > 9 ? "fuera" : ""}"></span>`).join("")}</button>`).join("")}
-    <div class="ley"><span><i style="background:var(--alba)"></i>Ventana de aplicación 3–9 a. m.</span><span><i style="background:#4FA572"></i>Bien</span><span><i style="background:var(--mod-fill)"></i>Humedad alta</span><span><i style="background:var(--cri)"></i>Lluvia o &gt;90 %</span></div></div>`;
+    <div class="ley"><span><i style="background:var(--alba)"></i>Ventana de aplicación 3–9 a. m.</span><span><i style="background:#57A85A"></i>Bien</span><span><i style="background:var(--mod-fill)"></i>Humedad alta</span><span><i style="background:var(--cri)"></i>Lluvia o &gt;90 %</span></div></div>`;
 }
 
 /* Titular y detalle según cuántas estaciones hay en cada color. */
@@ -262,6 +263,7 @@ PANT.inicio = () => {
       <div class="pines" id="pines"></div>
       <div class="texto-fundo"><h1>${respuesta}</h1><p>${cuando()}, ${esc(fecha(D.dia, true))}, de 3 a 9 a. m.${detalle ? ` ${detalle[0].toUpperCase() + detalle.slice(1)}.` : ""}</p></div></header>` + `
     <div class="cuerpo">
+      ${avisoHTML()}
       <section class="bloque"><h2>Hora por hora</h2>${franja(D.estaciones)}</section>
       <section class="bloque"><h2>Zonas con humedad alta</h2>
         <div class="zonas"><canvas class="mapa mini" id="mini" role="img" aria-label="Mapa de riesgo por humedad"></canvas>${zonas}</div>
@@ -269,7 +271,7 @@ PANT.inicio = () => {
       <a class="btn wa" href="${wa(resumenDia())}" target="_blank" rel="noopener">${ico(WA)}Enviar el resumen por WhatsApp</a>
       <a class="btn borde" id="csv" href="#" download>${ico('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>')}Descargar para Power BI o Excel</a>
       <p class="nota">${D.ejemplo ? "Ejemplo con datos de prueba." : `Calculado el ${hora(D.generado)} con el GFS y nuestro modelo ${esc(D.modelo)} en ${D.segundos} s.`}
-        ${D.lluvia_disponible ? "La lluvia es del GFS en cada estación." : ""} ${D.modo === "demo" ? "Estaciones de demostración, no son las del fundo." : ""} ${CON_SERVIDOR && !D.ejemplo ? '<button class="enlace" id="refrescar">Actualizar</button>' : ""}</p>
+        ${D.lluvia_disponible ? "La lluvia es del GFS en cada estación." : ""} ${D.modo === "demo" ? "Estaciones de demostración, no son las del fundo." : ""} ${CON_SERVIDOR && !D.ejemplo && !D.instantanea ? '<button class="enlace" id="refrescar">Actualizar</button>' : ""}</p>
     </div>`;
   dibujar($("#mini"), { tipo: "riesgo", grid: D.mapas.nivel }, 130, vista("fundo"));
   const mf = fondoSatelital($("#satFundo"), VALLE, 9.75);
@@ -279,6 +281,7 @@ PANT.inicio = () => {
         return `<span class="pin e-${e.estado}" style="left:${pt.x}px;top:${pt.y}px" title="${esc(e.nombre)}"></span>`; }).join(""); };
     mf.whenReady(() => { mf.fitBounds(L.latLngBounds(D.estaciones.map(posicion)).pad(.8), { animate: false, paddingTopLeft: [20, 20], paddingBottomRight: [20, 150] }); ponerPines(); }); }
   P.querySelectorAll("[data-id]").forEach(b => b.onclick = () => location.hash = "#/estacion/" + b.dataset.id);
+  avisoEventos();
   $("#csv").onclick = ev => { ev.preventDefault(); descargarCSV(); };
   const rf = $("#refrescar");
   if (rf) rf.onclick = async () => { toast("Actualizando el pronóstico…"); try { await cargar(true); render(); toast("Pronóstico actualizado"); } catch (e) { toast("No se pudo actualizar: " + e.message); } };
@@ -362,7 +365,7 @@ function reporte(tipo) {
       c.extra === null ? "• No hay horas aplicables: reprogramar la jornada." : `• Horas útiles por estación: ${c.prom} de 7. Aplicadores: ${c.base} → *${c.necesita}* (+${c.extra}).`,
       "• Ajustar transporte de personal e insumos al nuevo horario.", "", "Responder *CONFIRMADO* para cerrar la programación."]
       : ["✅ Sin reprogramación.", `• Turno habitual de 3 a 9 a. m. con ${c.base} aplicadores.`]; }
-  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · ChecaYA, pronóstico a 3 km. Confirmar en campo._`].join("\n");
+  return [...cab, ...cuerpo, "", D.ejemplo ? "_EJEMPLO con datos de prueba, no es un pronóstico._" : `_${ROLES[rol].nombre} · ChecaYa!, pronóstico a 3 km. Confirmar en campo._`].join("\n");
 }
 const burbuja = t => esc(t).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
 let destino = null;
@@ -531,7 +534,7 @@ PANT.mapa = () => {
   MAPA.fitBounds(limitesFundo());
   const capa = L.imageOverlay(imagenCapa(capaMapa, horaMapa), limites(), { className: "celdas", interactive: false }).addTo(MAPA);
   const marcas = D.estaciones.map(e => L.circleMarker(posicion(e), { pane: "markerPane", radius: 9, weight: 3, color: "#fff", fillOpacity: 1,
-      fillColor: e.estado === "cri" ? "#B3261E" : e.estado === "mod" ? "#E0A33A" : "#1F7A47" })
+      fillColor: e.estado === "cri" ? "#B3261E" : e.estado === "mod" ? "#E0A33A" : "#2E7D3A" })
     .bindTooltip(esc(e.nombre), { direction: "top", offset: [0, -8] })
     .on("click", ev => { L.DomEvent.stop(ev); location.hash = "#/estacion/" + e.id; }).addTo(MAPA));
   const pc = $("#particulas");
@@ -646,7 +649,7 @@ let paso = 0;
 function calculando() {
   $("#tabbar").hidden = true;
   P.innerHTML = `<div class="espera"><div class="sol-carga"></div><h2>Calculando el pronóstico a 3 km</h2>
-    <p id="paso">${PASOS[paso]}</p><p class="nota" style="color:#B9BEDD">La primera vez puede tardar hasta un minuto.</p></div>`;
+    <p id="paso">${PASOS[paso]}</p><p class="nota" style="color:#CBBEE2">La primera vez puede tardar hasta un minuto.</p></div>`;
 }
 
 /* Sin servidor o sin pronóstico: explica qué hacer y ofrece un ejemplo marcado como tal. */

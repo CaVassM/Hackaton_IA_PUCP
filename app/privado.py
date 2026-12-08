@@ -15,6 +15,8 @@ DEMO = APP / "estaciones_demo.json"
 
 
 def carpeta_privada():
+    if os.environ.get("CHECAYA_INSTANTANEA") == "1":        # versión en línea: nunca lee datos privados
+        return APP / "sin_datos_privados"
     for base in (RAIZ.parent, RAIZ.parent.parent):
         if (base / "estaciones_privado").is_dir():
             return base / "estaciones_privado"

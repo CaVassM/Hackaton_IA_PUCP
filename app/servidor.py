@@ -1,5 +1,5 @@
 """
-ChecaYA · servidor local. Sirve la app móvil, calcula el pronóstico con el modelo del equipo y atiende al
+ChecaYa! · servidor local. Sirve la app móvil, calcula el pronóstico con el modelo del equipo y atiende al
 asistente, las órdenes y los reportes.
 
     python app/servidor.py            # abre http://localhost:8000
@@ -25,8 +25,13 @@ from flask import Flask, jsonify, redirect, request, send_from_directory
 
 import privado  # noqa: I001  (primero: carga ../estaciones_privado/.env)
 import agente
-import motor
 import operaciones as OP
+
+# Despliegue de demostración (p. ej. Vercel): sirve el último pronóstico calculado con el modelo en app/datos/,
+# sin PyTorch, y las órdenes viajan con el propio equipo. La app completa corre con  python app/servidor.py.
+INSTANTANEA = os.environ.get("CHECAYA_INSTANTANEA") == "1"
+if not INSTANTANEA:
+    import motor
 
 APP = Path(__file__).resolve().parent
 WEB = APP / "web"
@@ -57,11 +62,15 @@ def con_clave():
 
 
 def vencido():
+    if INSTANTANEA:
+        return False
     d = _ultimo["demo"]
     return d is None or time.time() - _ultimo["hora"] > MAX_EDAD or d["dia"] != motor.dia_objetivo().isoformat()
 
 
 def calcular(forzar=False):
+    if INSTANTANEA:                                                  # sin modelo aquí: queda el último calculado
+        return
     antes = _ultimo["hora"]
     with _lock:
         if _ultimo["hora"] != antes or not (forzar or vencido()):      # otro pedido ya lo calculó
@@ -90,7 +99,7 @@ VALIDACION = DATOS / "validacion.json"
 
 def validar_en_fondo():
     """Compara el modelo con las estaciones sin bloquear la app. No toca la corrección (ver validar_estaciones.py)."""
-    if _val["corriendo"] or not ESTACIONES.exists() or privado.estaciones_privadas() is None:
+    if INSTANTANEA or _val["corriendo"] or not ESTACIONES.exists() or privado.estaciones_privadas() is None:
         return
 
     def correr():
@@ -135,6 +144,8 @@ def pronostico():
     if datos is None:
         return jsonify({"error": "No se pudo descargar el pronóstico: " + (_ultimo["error"] or "")}), 503
     datos = dict(datos)
+    if INSTANTANEA:
+        datos["instantanea"] = True
     if _ultimo["error"]:
         datos["aviso"] = "No se pudo actualizar; se muestra el último pronóstico calculado."
     return jsonify(datos)
@@ -172,7 +183,8 @@ def pronostico_listo():
 @app.get("/api/estado")
 def estado():
     return jsonify({"ia": "claude" if agente.hay_claude() else "local", "modelo_ia": agente.MODELO_IA,
-                    "privado_disponible": bool(os.environ.get("AGRO_TOKEN")) and privado.estaciones_privadas() is not None})
+                    "privado_disponible": bool(os.environ.get("AGRO_TOKEN")) and privado.estaciones_privadas() is not None,
+                    "instantanea": INSTANTANEA, "ordenes_en_equipo": INSTANTANEA})
 
 
 @app.post("/api/sesion")
@@ -192,7 +204,11 @@ def asistente():
     if d is None:
         return jsonify({"error": "Todavía no hay pronóstico: " + (_ultimo["error"] or "")}), 503
     j = request.get_json(silent=True) or {}
-    r = agente.responder(j.get("mensaje"), j.get("historial") or [], d, modo_pedido(), j.get("costos"), j.get("rol", "jefe"))
+    if not INSTANTANEA:
+        return jsonify(agente.responder(j.get("mensaje"), j.get("historial") or [], d, modo_pedido(), j.get("costos"), j.get("rol", "jefe")))
+    with OP.en_memoria(j.get("ordenes")) as m:
+        r = agente.responder(j.get("mensaje"), j.get("historial") or [], d, modo_pedido(), j.get("costos"), j.get("rol", "jefe"))
+    r["ordenes"] = m.ordenes
     return jsonify(r)
 
 
@@ -218,6 +234,8 @@ def nueva_orden():
 def mover_orden(oid):
     j = request.get_json(silent=True) or {}
     try:
+        if j.get("instruccion") is not None:
+            return jsonify(OP.editar(modo_pedido(), oid, j["instruccion"], j.get("quien", "Jefe de Fundo")))
         return jsonify(OP.cambiar(modo_pedido(), oid, j.get("estado"), j.get("quien", "Jefe de Fundo")))
     except KeyError as e:
         return jsonify({"error": str(e.args[0])}), 404
@@ -250,7 +268,7 @@ _leer_cache()
 if __name__ == "__main__":
     puerto = int(os.environ.get("PORT", "8000"))
     url = f"http://localhost:{puerto}"
-    print(f"ChecaYA en {url}  (Ctrl+C para salir)")
+    print(f"ChecaYa! en {url}  (Ctrl+C para salir)")
     print("Asistente: " + ("Claude (" + agente.MODELO_IA + ")" if agente.hay_claude() else "modo local (sin clave de Claude)"))
     hay_reales = privado.estaciones_privadas() is not None and os.environ.get("AGRO_TOKEN")
     print("Estaciones reales disponibles con clave." if hay_reales else "Modo demostración (estaciones ficticias).")

@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
-title ChecaYA
+title ChecaYa!
 cd /d "%~dp0"
 echo.
-echo  === ChecaYA ===
+echo  === ChecaYa! ===
 echo.
 
 rem 1) Buscar Python 3.11 o superior (primero el lanzador "py", luego "python")
