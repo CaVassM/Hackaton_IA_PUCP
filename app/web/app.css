@@ -677,3 +677,42 @@ a.zonas { text-decoration: none; color: inherit; background: #fff; border: 1px s
 .orden, .orden.e-aprobada, .orden.e-enviada, .orden.e-confirmada, .orden.e-cerrada, .orden.e-descartada { border: 1px solid #ECE4F5; }
 .cielo { padding-bottom: 38px; }
 .cielo .sub { text-shadow: 0 1px 6px rgba(20,6,36,.6); }
+
+/* ================================================================ Mañana v3: héroe con cuenta regresiva, barra de estaciones e impacto */
+.portada-fundo.heroe { height: 380px; }
+.heroe .velo { background: linear-gradient(180deg, rgba(42,13,74,.55) 0%, rgba(42,13,74,.05) 26%, rgba(42,13,74,.35) 52%, rgba(30,8,54,.97) 100%); }
+.heroe-top { position: absolute; z-index: 3; top: calc(14px + env(safe-area-inset-top)); left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.heroe-logo { width: 112px; height: auto; filter: drop-shadow(0 2px 6px rgba(0,0,0,.4)); }
+.cuenta { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #fff; padding: 6px 11px; border-radius: 99px;
+  background: rgba(20,6,36,.55); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.18); white-space: nowrap; }
+.cuenta b { font: 800 13.5px var(--display); color: var(--lima); }
+.vivo { width: 7px; height: 7px; border-radius: 50%; background: var(--lima); box-shadow: 0 0 0 0 rgba(182,227,95,.7); animation: vivo 1.8s infinite; }
+@keyframes vivo { 70% { box-shadow: 0 0 0 7px rgba(182,227,95,0); } 100% { box-shadow: 0 0 0 0 rgba(182,227,95,0); } }
+.heroe .texto-fundo { bottom: 52px; }
+.heroe h1 { font-size: 36px; line-height: 1; animation: entra .6s var(--suave) both; }
+.heroe h1 em { font-style: normal; background: linear-gradient(120deg, var(--lima), #E8FFB5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sem-barra { display: flex; gap: 4px; margin-top: 14px; }
+.seg { flex: 1; min-width: 0; height: 34px; border-radius: 9px; display: grid; place-items: center; text-decoration: none; color: #fff;
+  font: 800 12px var(--display); background: #57A85A; box-shadow: inset 0 -3px 0 rgba(0,0,0,.18); animation: sube .5s var(--suave) both; transition: transform .15s; }
+.seg span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 3px; max-width: 100%; }
+.seg.e-mod { background: var(--mod-fill); color: #3A2600; } .seg.e-cri { background: #D93B30; } .seg.e-na { background: #6B6380; }
+.seg:hover { transform: translateY(-3px); }
+@keyframes sube { from { opacity: 0; transform: translateY(10px) scaleY(.6); } }
+.heroe .pildoras { margin-top: 10px; }
+.heroe + .cuerpo .rapidas { margin-top: -40px; }
+
+.impacto { border-radius: 22px; padding: 18px 18px 14px; color: #fff; display: grid; gap: 14px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(184,22,211,.55), transparent 60%), linear-gradient(150deg, #49117D 0%, #2A0D4A 100%);
+  box-shadow: 0 14px 34px rgba(73,17,125,.35); animation: entra .5s .1s var(--suave) both; }
+.impacto::after { content: ""; position: absolute; right: -40px; bottom: -60px; width: 180px; height: 180px; border-radius: 50%; background: radial-gradient(circle, rgba(182,227,95,.25), transparent 70%); }
+.imp-cab span { font-size: 13px; font-weight: 700; color: #D9C8F2; text-transform: uppercase; letter-spacing: .04em; }
+.imp-cab b { display: block; font: 800 44px/1.05 var(--display); letter-spacing: -.03em; color: var(--lima); font-variant-numeric: tabular-nums; }
+.imp-barras { display: grid; gap: 10px; position: relative; z-index: 1; }
+.imp-barras div { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: 13px; color: #E8DDF7; }
+.imp-barras i { grid-column: 1 / -1; grid-row: 2; height: 10px; width: 0; border-radius: 6px; transition: width 1.1s var(--suave); }
+.imp-barras i.mala { background: linear-gradient(90deg, #FF8A80, #D93B30); }
+.imp-barras i.buena { background: var(--lima); }
+.imp-barras b { font: 800 15px var(--display); color: #fff; }
+.imp-acc { font-size: 13.5px; font-weight: 700; color: var(--lima); text-decoration: none; position: relative; z-index: 1; }
+.impacto.verde { background: linear-gradient(150deg, #2E7D3A, #1F5A29); box-shadow: 0 14px 34px rgba(46,125,58,.3); }
+.impacto.verde .nota { color: #DFF3D6; }

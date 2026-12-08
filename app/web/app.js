@@ -104,7 +104,7 @@ async function cargar(refrescar) {
 }
 function avisoDe(j) {
   if (j.modo === "privado") aviso((j.aviso ? j.aviso + " " : "") + "Modo privado: estaciones reales. No grabar ni compartir esta pantalla.", "ejemplo");
-  else if (j.instantanea) aviso(`Versión en línea · último pronóstico del modelo, calculado el ${hora(j.generado)}`);
+  else if (j.instantanea) aviso("");
   else aviso(j.aviso || "");
 }
 
@@ -261,12 +261,22 @@ PANT.inicio = () => {
   const pildoras = [["ok", "bien"], ["mod", "con cuidado"], ["cri", "reprogramar"]].filter(([k]) => n[k]).map(([k, t]) => `<span class="pild ${k}"><b>${n[k]}</b>${t}</span>`).join("");
   const RAP = [["#/asistente", "Preguntar", '<path d="M12 3l1.8 4.7L18 9.5l-4.2 1.8L12 16l-1.8-4.7L6 9.5l4.2-1.8z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>'],
     ["wa", "WhatsApp", WA], ["#/reporte", "Reporte", '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>'], ["#/mapa", "Mapa 3 km", '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>']];
-  P.innerHTML = `<header class="portada-fundo ${n.cri ? "tormenta" : ""}"><div class="sat" id="satFundo"></div><div class="velo"></div>
+  const corto = nom => nom.replace(/^Estaci[oó]n\s+/i, "").slice(0, 7);
+  P.innerHTML = `<header class="portada-fundo heroe ${n.cri ? "tormenta" : ""}"><div class="sat" id="satFundo"></div><div class="velo"></div>
       <div class="pines" id="pines"></div>
-      <div class="texto-fundo"><span class="hoy">${cuando()} · ${esc(fecha(D.dia))} · 3–9 a. m.</span><h1>${respuesta}</h1><div class="pildoras">${pildoras}</div></div></header>` + `
+      <div class="heroe-top"><img class="heroe-logo" src="logo-claro.svg" alt="ChecaYA"><span class="cuenta" id="cuenta" aria-live="off"></span></div>
+      <div class="texto-fundo"><span class="hoy">${cuando()} · ${esc(fecha(D.dia))} · 3–9 a. m.</span>
+        <h1>${esc(respuesta).replace(/(\d+)/, "<em>$1</em>")}</h1>
+        <div class="sem-barra" role="list" aria-label="Estaciones">${D.estaciones.map((e, i) => `<a role="listitem" href="#/estacion/${e.id}" class="seg e-${e.estado}" style="animation-delay:${.25 + i * .07}s" aria-label="${esc(e.nombre)}: ${TXT[e.estado]}"><span>${esc(corto(e.nombre))}</span></a>`).join("")}</div>
+        ${[n.ok, n.mod, n.cri].filter(Boolean).length > 1 ? `<div class="pildoras">${pildoras}</div>` : ""}</div></header>` + `
     <div class="cuerpo">
       <nav class="rapidas" aria-label="Acciones rápidas">${RAP.map(([h, t, i]) => h === "wa"
         ? `<button id="rapWa" class="rap wa">${ico(i)}<span>${t}</span></button>` : `<a class="rap" href="${h}">${ico(i)}<span>${t}</span></a>`).join("")}</nav>
+      ${n.ok === total ? `<section class="impacto verde"><div class="imp-cab"><span>Todo en verde</span><b>Aplica normal</b></div><p class="nota">Turno habitual de 3 a 9 a. m. en las ${total} estaciones.</p></section>`
+        : `<section class="impacto" id="impacto" aria-live="polite"><div class="imp-cab"><span>Decidir hoy te ahorra</span><b class="imp-total" id="impTotal">S/ —</b></div>
+        <div class="imp-barras"><div><span>Aplicar igual · insumo en riesgo</span><i class="mala" id="impMala"></i><b id="impMalaV">…</b></div>
+          <div><span>Reprogramar · cuadrilla extra</span><i class="buena" id="impBuena"></i><b id="impBuenaV">…</b></div></div>
+        <a class="imp-acc" href="#/perfil">Ajustar mis costos ›</a></section>`}
       ${avisoHTML()}
       <section class="bloque"><h2>Hora por hora</h2>${franja(D.estaciones)}</section>
       <section class="bloque"><h2>Zonas húmedas</h2>
@@ -280,13 +290,44 @@ PANT.inicio = () => {
       cont.innerHTML = D.estaciones.filter(e => { const k = e.celda.join(); if (vistos.has(k)) return false; vistos.add(k); return true; }).map(e => {
         const pt = mf.latLngToContainerPoint(posicion(e));
         return `<span class="pin e-${e.estado}" style="left:${pt.x}px;top:${pt.y}px" title="${esc(e.nombre)}"></span>`; }).join(""); };
-    mf.whenReady(() => { mf.fitBounds(L.latLngBounds(D.estaciones.map(posicion)).pad(.8), { animate: false, paddingTopLeft: [20, 20], paddingBottomRight: [20, 150] }); ponerPines(); }); }
+    mf.whenReady(() => { mf.fitBounds(L.latLngBounds(D.estaciones.map(posicion)).pad(.8), { animate: false, paddingTopLeft: [20, 60], paddingBottomRight: [20, 250] }); ponerPines(); }); }
   P.querySelectorAll("[data-id]").forEach(b => b.onclick = () => location.hash = "#/estacion/" + b.dataset.id);
   avisoEventos();
+  cuentaRegresiva();
+  impacto();
   $("#rapWa").onclick = () => hojaWA({ texto: resumenDia(), area: rol === "riego" ? "riego" : "sanidad" });
   const rf = $("#refrescar");
   if (rf) rf.onclick = async () => { toast("Actualizando el pronóstico…"); try { await cargar(true); render(); toast("Pronóstico actualizado"); } catch (e) { toast("No se pudo actualizar: " + e.message); } };
 };
+
+/* Cuenta regresiva hasta las 3 a. m. de la madrugada pronosticada (hora de Lima). */
+function cuentaRegresiva() {
+  clearInterval(cuentaRegresiva.t);
+  const el = $("#cuenta"); if (!el) return;
+  const meta = new Date(D.dia + "T03:00:00-05:00").getTime(), fin = new Date(D.dia + "T09:00:00-05:00").getTime();
+  const pintar = () => {
+    if (!document.body.contains(el)) return clearInterval(cuentaRegresiva.t);
+    const ahora = Date.now(), m = Math.round((meta - ahora) / 60000);
+    if (ahora >= fin) el.innerHTML = "Madrugada terminada";
+    else if (m <= 0) el.innerHTML = '<i class="vivo"></i>En la ventana ahora';
+    else el.innerHTML = `<i class="vivo"></i><b>${m >= 60 ? Math.floor(m / 60) + " h " : ""}${m % 60} min</b> para las 3 a. m.`;
+  };
+  pintar(); cuentaRegresiva.t = setInterval(pintar, 30000);
+}
+/* Lo que cuesta cada decisión, con conteo animado. */
+async function impacto() {
+  if (!$("#impacto")) return;
+  let c; try { c = await apiJSON("costos", { costos: costos() }); } catch (e) { $("#impacto").hidden = true; return; }
+  if (!$("#impacto")) return;
+  const mala = c.total_insumo_en_riesgo_soles, buena = c.total_reprogramar_soles, ahorro = Math.max(0, mala - buena);
+  if (!mala) { $("#impacto").hidden = true; return; }
+  $("#impMalaV").textContent = soles(mala); $("#impBuenaV").textContent = soles(buena);
+  requestAnimationFrame(() => { $("#impMala").style.width = "100%"; $("#impBuena").style.width = Math.max(3, buena / mala * 100) + "%"; });
+  const el = $("#impTotal"), t0 = performance.now(), dur = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
+  const paso = t => { const k = dur ? Math.min(1, (t - t0) / dur) : 1; el.textContent = soles(Math.round(ahorro * (1 - Math.pow(1 - k, 3))));
+    if (k < 1 && document.body.contains(el)) requestAnimationFrame(paso); };
+  requestAnimationFrame(paso);
+}
 
 function descargarCSV() {
     const filas = ["dia;estacion;estado_estacion;hora;estado_hora;humedad_pct;temperatura_c;lluvia_mm;viento_kmh",
