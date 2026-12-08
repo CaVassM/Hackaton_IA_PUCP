@@ -104,7 +104,7 @@ async function cargar(refrescar) {
 }
 function avisoDe(j) {
   if (j.modo === "privado") aviso((j.aviso ? j.aviso + " " : "") + "Modo privado: estaciones reales. No grabar ni compartir esta pantalla.", "ejemplo");
-  else if (j.instantanea) aviso(`Versión en línea: último pronóstico del modelo, calculado el ${hora(j.generado)}.`);
+  else if (j.instantanea) aviso(`Versión en línea · último pronóstico del modelo, calculado el ${hora(j.generado)}`);
   else aviso(j.aviso || "");
 }
 
