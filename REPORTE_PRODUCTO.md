@@ -28,7 +28,7 @@ Decidir hoy en la tarde, estación por estación, si la aplicación de la madrug
 
 ## 4. ¿Por qué tu producto es diferente a algo usual?
 
-- **3 km en lugar de 27 km:** separa fondo de valle y laderas que el GFS promedia. En temperatura, el error en las estaciones del fundo baja de 7.6 a 2.5 °C.
+- **3 km en lugar de 27 km:** separa fondo de valle y laderas que el GFS promedia. En temperatura, el error en las estaciones del fundo baja de 8.0 °C (GFS) a 3.2 °C con el modelo, y a 1.4 °C con la corrección por estación y hora.
 - **Habla el idioma del fundo:** sus umbrales (5 h de humedad alta, lluvia > 10 mm), su ventana de 3 a 9 a. m., su DPV con las líneas de su tablero y sus roles.
 - **Dice cuánto confiar:** muestra el acuerdo entre las 21 redes y la comparación con las propias estaciones, también cuando el resultado no es bueno.
 - **Pensado para el lote:** lectura a pleno sol, último pronóstico disponible sin señal y resumen listo para WhatsApp.
@@ -43,14 +43,21 @@ La versión pública muestra estaciones ficticias; las reales solo se ven con cl
 
 ## 6. Limitaciones y próximos pasos
 
-**Cómo medimos en el fundo.** 14 días (20 nov – 3 dic 2026), 6 estaciones, 1,642 horas, error medio absoluto, contra el GFS interpolado a la misma celda (sin corrección por altura). Usamos el archivo de pronósticos de Open-Meteo, que tiene poca anticipación: al plazo real de la alerta el error probablemente sea mayor.
+**Lo que medimos en el fundo**
 
-- **Temperatura: el modelo mejora al GFS** (2.5 contra 7.6 °C). Buena parte del error del GFS es un sesgo frío.
-- **Humedad: no podemos afirmar que mejore.** Sin corrección, el modelo tuvo más error que el GFS (14.2 contra 10.0 puntos) y subestimó la humedad: no detectó ninguno de los 47 estación-días con alerta medida. Es la limitación más importante, porque la humedad decide el semáforo. [RESULTADO MOS HR]
-- **Lluvia:** es el GFS crudo y no la hemos validado contra las estaciones.
+- **Humedad:** En 12 meses (dic 2025 – nov 2026, 6 estaciones, evaluando cada mes sin usarlo en el ajuste), nuestro modelo con una corrección por estación y hora avisó el 80 % de los 641 estación-días con humedad alta y 1 de cada 5 avisos fue falso; el GFS con la misma corrección avisó el 70 % (23 % de avisos falsos) y el modelo sin corregir, solo el 18 %.
+- **Temperatura:** El error (RMSE) es de 1.4 °C con el modelo corregido por hora, contra 1.5 °C del GFS con la misma corrección, 3.2 °C del modelo sin corregir y 8.0 °C del GFS sin corregir.
+- **Qué aporta el modelo:** Con la misma corrección por hora aplicada al pronóstico global sin nuestro modelo, el error de temperatura es 1.48 °C y la alerta de neblina rinde menos (Peirce 0.54 frente a 0.65): el modelo aporta por encima de la calibración.
+
+**Limitaciones**
+
+- **Lluvia, la principal:** el pronóstico global detecta el 89 % de los días con ≥ 10 mm, pero 9 de cada 10 avisos son falsos.
+- **Alcance de la medición:** Evaluamos un solo año con Historical Forecast de Open-Meteo, que tiene poca anticipación (pocas horas), así que el resultado es optimista frente a una alerta emitida la tarde anterior.
+- **Elección de la corrección:** la corrección por hora se eligió mirando ese mismo año; falta validarla en 2021–2025.
+- **Neblina en temporada de lluvias:** el pronóstico global, incluso sin corregir, iguala al modelo (Peirce 0.72 frente a 0.69).
 - **Temporada:** el modelo se entrenó con febrero–junio de 2024; la temporada de lluvias (diciembre–marzo) casi no está en el entrenamiento.
 - **Umbrales:** salen de un solo testimonio. El rojo de humedad (> 90 %) es propuesta nuestra. El viento aún no tiene umbral.
 - **Resolución:** dos estaciones comparten celda; 3 km no distingue lotes vecinos.
 - **Operación:** corre en una computadora del equipo, que debe estar encendida y con internet.
 
-**Próximos pasos:** calibración por estación y temporada con más años de datos; validar al plazo real de un día; piloto de dos semanas anotando aciertos y falsas alarmas; envío automático del resumen en la tarde; entrevistar al Supervisor de Riego y fijar el umbral de viento.
+**Próximos pasos:** validar la corrección por hora en 2021–2025; validar al plazo real de un día; piloto de dos semanas anotando aciertos y falsas alarmas; envío automático del resumen en la tarde; entrevistar al Supervisor de Riego y fijar el umbral de viento.

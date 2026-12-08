@@ -73,10 +73,10 @@ Para el modo privado, crea **fuera del repositorio** la carpeta `../estaciones_p
 ```bash
 python app/preparar_estaciones.py --carpeta "ruta/a/los/excel"
 python app/validar_estaciones.py                  # pantalla «Aciertos»
-python app/validar_estaciones.py --correccion     # además recalcula la corrección por estación y hora
+python app/validar_estaciones.py --correccion     # además crea la corrección por estación y hora
 ```
 
-La app aplica `app/datos/correccion.json` si existe; solo cambia cuando se corre con `--correccion`.
+La app aplica `app/datos/correccion.json` si existe. Si ya existe, solo se reemplaza con `--correccion --forzar`.
 
 ## El modelo
 
@@ -115,6 +115,6 @@ train/    tautlite/ (modelo) · submission_notebook.ipynb · stacking/ (experime
 
 ## Limitaciones principales
 
-Humedad sin calibración suficiente, lluvia tomada del GFS y modelo entrenado solo con febrero–junio de 2024. Ver la sección 6 del [reporte](REPORTE_PRODUCTO.md).
+Lluvia tomada del GFS (con muchas falsas alarmas), corrección por estación validada en un solo año y modelo entrenado solo con febrero–junio de 2024. Ver la sección 6 del [reporte](REPORTE_PRODUCTO.md).
 
 Datos: Carhuancho, C., Villanueva, E., Yarlequé, C., Principe, R. E., & Castromonte, M. (2025). *Generating high-resolution climate data in the Andes using artificial intelligence: A lightweight alternative to the WRF model.* Artificial Intelligence in Geosciences, 6, 100143. https://doi.org/10.1016/j.aiig.2025.100143

@@ -5,7 +5,8 @@ para saber cuánto aporta el downscaling.
 
     python app/preparar_estaciones.py --carpeta ruta/a/los/excel      # una vez
     python app/validar_estaciones.py --desde 2026-11-17 --hasta 2026-12-03
-    python app/validar_estaciones.py --correccion      # además, reescribe la corrección que usa la app
+    python app/validar_estaciones.py --correccion      # además, crea la corrección que usa la app
+    python app/validar_estaciones.py --correccion --forzar   # reemplaza una corrección que ya existe
 
 Usa el GFS histórico de Open-Meteo (el mismo modelo que la app, pero reconstruido para fechas pasadas).
 Escribe:
@@ -76,7 +77,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--desde", help="AAAA-MM-DD; por defecto, 13 días antes de --hasta")
     ap.add_argument("--hasta", help="AAAA-MM-DD; por defecto, el último día completo con datos de estación")
-    ap.add_argument("--correccion", action="store_true", help="reescribe app/datos/correccion.json")
+    ap.add_argument("--correccion", action="store_true", help="escribe app/datos/correccion.json si no existe")
+    ap.add_argument("--forzar", action="store_true", help="con --correccion, reemplaza el correccion.json que ya existe")
     a = ap.parse_args()
 
     lista = privado.estaciones_privadas()
@@ -125,8 +127,12 @@ def main():
     }
     (motor.APP / "datos" / "validacion.json").write_text(json.dumps(resultado, indent=1, default=str), encoding="utf-8")
     if a.correccion:
-        (motor.APP / "datos" / "correccion.json").write_text(
-            json.dumps({"periodo": [a.desde, a.hasta], "estaciones": sesgo(d)}, indent=1), encoding="utf-8")
+        destino = motor.APP / "datos" / "correccion.json"
+        if destino.exists() and not a.forzar:
+            print("correccion.json ya existe y no se ha tocado. Para reemplazarlo: --correccion --forzar")
+        else:
+            destino.write_text(json.dumps({"periodo": [a.desde, a.hasta], "estaciones": sesgo(d)}, indent=1),
+                               encoding="utf-8")
     t = resultado["todo_el_periodo"]
     print(f"Error medio T: modelo {t['modelo']['mae_T']} °C vs GFS {t['gfs']['mae_T']} °C")
     print(f"Error medio HR: modelo {t['modelo']['mae_HR']} % vs GFS {t['gfs']['mae_HR']} %")
