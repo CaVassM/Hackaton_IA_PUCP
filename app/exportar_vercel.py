@@ -22,8 +22,10 @@ d = json.loads(pron.read_text(encoding="utf-8"))
 if d.get("modo") != "demo" or any(e.get("lat") is not None for e in d["estaciones"]):
     sys.exit("El pronóstico no es de demostración: no se exporta.")
 
-if DESTINO.exists():
-    shutil.rmtree(DESTINO)
+DESTINO.mkdir(parents=True, exist_ok=True)
+for viejo in DESTINO.iterdir():                     # conserva .vercel (el enlace al proyecto)
+    if viejo.name != ".vercel":
+        shutil.rmtree(viejo) if viejo.is_dir() else viejo.unlink()
 (DESTINO / "app" / "datos").mkdir(parents=True)
 for f in PY:
     shutil.copy2(APP / f, DESTINO / "app" / f)
