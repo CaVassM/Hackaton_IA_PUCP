@@ -2,7 +2,7 @@
 
 **Integrantes:** Carlos Camilo Vásquez Morales · Kevin Eduardo Pinto Acevedo · Gianella Asencios Mendoza · Andy Sebastian Halanoca Flores
 **Producto:** app web instalable en el celular. Se ejecuta en local y se comparte con un túnel: ver [README](README.md).
-**Video pitch:** [LINK VIDEO]
+**Video pitch:** https://www.youtube.com/watch?v=QAAh_fnoK1Y
 
 ---
 
