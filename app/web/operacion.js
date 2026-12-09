@@ -427,6 +427,7 @@ function tarjeta(t) {
   return "";
 }
 let pensando = false;
+const PUNTOS = `<div class="msg ia" id="pensando"><span class="puntos"><i></i><i></i><i></i></span></div>`;
 PANT.asistente = async () => {
   P.classList.add("lleno");
   const est = await estadoServidor(), h = historial();
@@ -445,6 +446,7 @@ PANT.asistente = async () => {
       <div class="chips inicio-chips">${SUGERENCIAS.map(([i, s]) => `<button type="button" class="chip" data-sug="${esc(s)}"><span aria-hidden="true">${i}</span>${esc(s)}</button>`).join("")}</div>
       <p class="asis-nota">Nada sale sin tu aprobación.</p></form></section>`;
   const msgs = $("#msgs"), txt = $("#txtChat");
+  if (pensando) msgs.insertAdjacentHTML("beforeend", PUNTOS);
   msgs.scrollTop = msgs.scrollHeight;
   const ajustar = () => { txt.style.height = "auto"; txt.style.height = Math.min(120, txt.scrollHeight) + "px"; };
   txt.oninput = ajustar;
@@ -461,19 +463,26 @@ PANT.asistente = async () => {
     pensando = true; txt.value = ""; ajustar();
     const hist = historial(); hist.push({ rol: "user", texto: m }); guardarHist(hist);
     $(".asis").classList.remove("vacio-chat");
-    msgs.insertAdjacentHTML("beforeend", burbujaChat({ rol: "user", texto: m }) + `<div class="msg ia" id="pensando"><span class="puntos"><i></i><i></i><i></i></span></div>`);
+    msgs.insertAdjacentHTML("beforeend", burbujaChat({ rol: "user", texto: m }) + PUNTOS);
     msgs.scrollTop = msgs.scrollHeight;
+    let nuevo = null, fallo = null;
     try {
       const r = await apiJSON("agente", { mensaje: m, historial: hist.slice(0, -1).map(x => ({ rol: x.rol, texto: x.texto })), costos: costos(), rol: rol || "jefe" });
-      const nuevo = { rol: "ia", texto: r.texto, tarjetas: r.tarjetas, motor: r.motor, aviso: r.aviso, sugerencias: r.sugerencias || [] };
+      nuevo = { rol: "ia", texto: r.texto, tarjetas: r.tarjetas, motor: r.motor, aviso: r.aviso, sugerencias: r.sugerencias || [] };
+      const h2 = historial();
+      if (h2.length) { h2.push(nuevo); guardarHist(h2); }        // vacío: se empezó otra conversación mientras respondía
+    } catch (e) { fallo = e; }
+    pensando = false;
+    if (!msgs.isConnected) {          // se salió de la pantalla mientras respondía: al volver se pinta desde el historial
+      if (location.hash === "#/asistente") { render(); if (fallo) toast("No pude responder; inténtalo otra vez."); }
+      return;
+    }
+    if (fallo) $("#pensando").outerHTML = `<div class="msg ia"><p>No pude responder: ${esc(fallo.message)}. Revisa la conexión e inténtalo otra vez.</p></div>`;
+    else {
       msgs.querySelectorAll(".sigue-chips").forEach(x => x.remove());
-      const h2 = historial(); h2.push(nuevo); guardarHist(h2);
       $("#pensando").outerHTML = burbujaChat(nuevo);
       escribir(msgs.lastElementChild);
-    } catch (e) {
-      $("#pensando").outerHTML = `<div class="msg ia"><p>No pude responder: ${esc(e.message)}. Revisa la conexión e inténtalo otra vez.</p></div>`;
     }
-    pensando = false;
     eventosOrdenes(msgs, () => toast("Revisa la orden en Órdenes"));
     msgs.scrollTop = msgs.scrollHeight;
   };
