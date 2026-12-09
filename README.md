@@ -4,7 +4,7 @@
 
 > «Yo debería saberlo hoy en la tarde si mañana va a amanecer lloviendo.» — supervisor de campo entrevistado
 
-**Video pitch:** [LINK VIDEO]
+**Video pitch:** https://www.youtube.com/watch?v=QAAh_fnoK1Y
 **Integrantes:** Carlos Camilo Vásquez Morales · Kevin Eduardo Pinto Acevedo · Gianella Asencios Mendoza · Andy Sebastian Halanoca Flores
 **Reporte del producto:** [REPORTE_PRODUCTO.md](REPORTE_PRODUCTO.md)
 **App en línea (demostración):** https://checaya-nine.vercel.app — entrar con «Entrar en modo demostración»
